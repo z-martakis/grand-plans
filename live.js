@@ -11,7 +11,9 @@ function decode(s){const v=[];let r=0,sh=0;
  return out}
 const key=()=>(window.GP_CONFIG&&GP_CONFIG.hereKey)||'';
 async function get(u){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),9000);
- try{const r=await fetch(u,{signal:ctl.signal});if(!r.ok)throw Error('HERE '+r.status);return await r.json()}finally{clearTimeout(t)}}
+ try{const r=await fetch(u,{signal:ctl.signal});
+  if(!r.ok){let m='';try{const j=await r.json();m=j.title||j.error_description||j.error||j.cause||''}catch(e){}LIVE.err=`HERE ${r.status}${m?': '+m:''}`;throw Error(LIVE.err)}
+  LIVE.err='';return await r.json()}catch(e){if(!LIVE.err)LIVE.err=e.name==='AbortError'?'HERE did not answer in time':'could not reach HERE';throw e}finally{clearTimeout(t)}}
 const TM={drive:'car',bike:'bicycle',walk:'pedestrian'};
 // car / bicycle / pedestrian, departing now (so driving includes live traffic), with turn-by-turn steps
 async function route(mode,o,d){const u=`https://router.hereapi.com/v8/routes?transportMode=${TM[mode]}&origin=${o.lat},${o.lon}&destination=${d.lat},${d.lon}&departureTime=now&lang=en-US&return=polyline,summary,actions,instructions&apiKey=${encodeURIComponent(key())}`;
@@ -38,5 +40,5 @@ async function transit(o,d){const u=`https://transit.router.hereapi.com/v8/route
  for(const a of alts){const sig=a.lines.map(l=>l.n).join('>'),same=alts.filter(b=>b.lines.map(l=>l.n).join('>')===sig&&b.leave).map(b=>+b.leave).sort((x,y)=>x-y);
   if(same.length>1){const gaps=same.slice(1).map((t,i)=>(t-same[i])/60000).filter(g=>g>0);if(gaps.length)a.every=Math.round(gaps.reduce((x,y)=>x+y,0)/gaps.length)}}
  const best=alts.slice().sort((a,b)=>a.end-b.end)[0];return {...best,alts}}
-window.LIVE={on:()=>!!key(),route,transit,decode};
+const LIVE=window.LIVE={on:()=>!!key(),route,transit,decode,err:''};
 })();

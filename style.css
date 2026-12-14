@@ -289,3 +289,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .pin.sel::before{top:27px;width:70px;height:70px;margin:-35px 0 0 -35px}
 .pin.side.sel::before{top:21px}
 @media (prefers-reduced-motion:reduce){.pin::after{animation:none!important;opacity:.35!important;transform:scale(.8)}}
+#route .tp-tog{align-items:center;min-height:44px;padding:10px 14px;line-height:1.2}
+#route .tp-tog span{font-size:12px;color:#a9b0c2}
+#route .lerr{margin:0;font-size:12px;color:#ffb020}

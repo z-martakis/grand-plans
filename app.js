@@ -397,7 +397,7 @@ function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');rou
   chips='<div class="modes" role="radiogroup" aria-label="How to get there">'+modesFor().map((k,i)=>{const r=routes[k];return `<button role="radio" aria-checked="${k===mode}" data-m="${k}" style="--mc:${MODES[k].c}" title="${mName(k)} (${i+1})"><svg viewBox="0 0 24 24" aria-hidden="true">${MODES[k].svg}</svg><span><b>${r?fmtMin(r.min):'…'}</b><i>${r&&r.live?'<u class="lv"></u>':''}${mName(k)}${r&&r.est?' · est.':''}</i></span></button>`}).join('')+'</div>'}
 const tp=tripPanel();el.classList.toggle('tall',/class="(alts|tturn)"/.test(tp));
  el.style.setProperty('--mc',dest.flight?'#4aa8ff':MODES[mode].c);
- el.innerHTML=`<div class="rr"><span class="ri">${ICONS.svg(ic)}</span><span class="rt"><small>Destination</small><b>${esc(name)}</b><span>${info}</span></span>${gmLink()}<button id="rd">Details</button><button id="rx" aria-label="Remove destination">✕</button></div>${chips}${tp}`;
+ el.innerHTML=`<div class="rr"><span class="ri">${ICONS.svg(ic)}</span><span class="rt"><small>Destination</small><b>${esc(name)}</b><span>${info}</span></span>${gmLink()}<button id="rd">Details</button><button id="rx" aria-label="Remove destination">✕</button></div>${chips}${window.LIVE&&LIVE.on()&&LIVE.err&&!dest.flight&&!Object.values(routes).some(r=>r&&r.live)?`<p class="lerr">Live traffic is off right now (${esc(LIVE.err)}). Showing open map routes instead.</p>`:''}${tp}`;
  el.classList.add('on');
  el.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));bindTrip(el);
  $('#rd').onclick=()=>{dest.poi?(sel=dest,$('#card').classList.add('on'),place()):select(dest,false)};
@@ -555,7 +555,7 @@ function transitPanel(r){if(!r||!r.alts)return r&&r.est?'<p class="tp-note">Live
  return `<div class="alts">${rows}</div><div class="tp-h">Trip details</div><ol class="tsteps">${steps}<li class="se"><span class="flag">🏁</span><span>Arrive ${tf(a.end)} at ${esc(dest.poi?dest.n:dest.title)}</span></li></ol>`}
 const TURN={left:'M14 6l-6 6 6 6M8 12h9v8',right:'M10 6l6 6-6 6M16 12H7v8',straight:'M12 20V5M6 11l6-6 6 6',arrive:'M6 21V4h11l-2 4 2 4H6',uturn:'M8 20V9a4 4 0 0 1 8 0v4M12 10l4 4 4-4',round:'M12 20v-5M12 15a4 4 0 1 0-4-4M8 6v5h5'};
 function turnIc(s){const t=(s.a||'').toLowerCase(),d=(s.dir||'').toLowerCase(),txt=(s.t||'').toLowerCase();
- const k=t.includes('arrive')?'arrive':t.includes('round')?'round':t.includes('uturn')||txt.includes('u-turn')?'uturn':d.includes('left')||/\bleft\b/.test(txt)?'left':d.includes('right')||/\bright\b/.test(txt)?'right':'straight';
+ const k=t.includes('depart')?'straight':t.includes('arrive')?'arrive':t.includes('round')?'round':t.includes('uturn')||txt.includes('u-turn')?'uturn':d.includes('left')||/\bleft\b/.test(txt)?'left':d.includes('right')||/\bright\b/.test(txt)?'right':'straight';
  return `<svg viewBox="0 0 24 24" class="ti"><path d="${TURN[k]}"/></svg>`}
 function stepsPanel(r){if(!r||!r.steps||!r.steps.length)return r&&r.est?'<p class="tp-note">Turn-by-turn steps appear when the live route loads.</p>':'';
  return `<button class="tp-tog" aria-expanded="${stepsOpen}">Turn-by-turn · ${r.steps.length} steps<span>${stepsOpen?'▴':'▾'}</span></button>${stepsOpen?`<ol class="tturn">${r.steps.map((s,i)=>`<li><button data-s="${i}">${turnIc(s)}<span>${esc(s.t)}</span><small>${s.mi>.005?mi2(s.mi):''}</small></button></li>`).join('')}</ol>`:''}`}
@@ -574,8 +574,9 @@ function drawTrip(){if(!ready||!map.getSource('trip'))return;const r=dest&&!dest
  map.getSource('trip').setData({type:'FeatureCollection',features:F});map.getSource('trip-st').setData({type:'FeatureCollection',features:S});
  return !!(r&&r.alts)}
 // OSRM (free fallback) steps in plain words
+const compass=b=>typeof b==='number'?['north','northeast','east','southeast','south','southwest','west','northwest'][Math.round(((b%360)+360)%360/45)%8]:'out';
 function osrmSteps(rt){const out=[];for(const leg of rt.legs||[])for(const s of leg.steps||[]){const m=s.maneuver||{},n=s.name?` onto ${s.name}`:'',mod=m.modifier||'';
- let t=m.type==='depart'?`Head ${mod||'out'}${s.name?' on '+s.name:''}`:m.type==='arrive'?'Arrive at your destination':m.type==='roundabout'||m.type==='rotary'?`At the roundabout, take exit ${m.exit||1}${n}`:m.type==='turn'||m.type==='end of road'||m.type==='fork'||m.type==='on ramp'||m.type==='off ramp'?`${mod.includes('left')?'Turn left':mod.includes('right')?'Turn right':'Continue'}${n}`:`Continue${n}`;
+ let t=m.type==='depart'?`Head ${compass(m.bearing_after)}${s.name?' on '+s.name:''}`:m.type==='arrive'?'Arrive at your destination':m.type==='roundabout'||m.type==='rotary'?`At the roundabout, take exit ${m.exit||1}${n}`:m.type==='turn'||m.type==='end of road'||m.type==='fork'||m.type==='on ramp'||m.type==='off ramp'?`${mod.includes('left')?'Turn left':mod.includes('right')?'Turn right':'Continue'}${n}`:`Continue${n}`;
  if(mod.startsWith('slight')&&m.type!=='depart')t=t.replace('Turn','Bear');
  out.push({t,a:m.type,dir:mod,mi:s.distance/1609.34,min:s.duration/60,at:m.location||null})}return out}
 
