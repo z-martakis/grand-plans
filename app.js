@@ -100,7 +100,8 @@ const GLYPH={
  plane:'<path d="M12 2c.9 0 1.5.9 1.5 2v5.2l7.5 4.3v2l-7.5-2.3v4.6l2.2 1.6V21L12 20l-3.7 1v-1.6l2.2-1.6v-4.6L3 15.5v-2l7.5-4.3V4c0-1.1.6-2 1.5-2z" fill="#fff" stroke="#1e2230" stroke-width="1.4" stroke-linejoin="round"/>'
 };
 const glyph=(c)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${GLYPH[c]}</svg>`;
-const HOME=MM.home,AP=MM.airports;
+const HOME=MM.home,AP=MM.airports,HOME0={...MM.home};
+{const me=store.get('mm-me',null);if(me&&isFinite(me.lat)&&isFinite(me.lon))Object.assign(HOME,me)} // where you are, remembered
 let now=new Date();
 const mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7));
 const DAYN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -308,7 +309,7 @@ function areaName(){if(!ready)return;const b=boxM(),c=[b.width/2,b.height/2],z=m
  const h=near(z>=11?['place-hood','place-city']:['place-city','place-country'],z>=11?140:220);
  if(h){const n=h.properties['name:en']||h.properties.name;t=t?`${t} · ${n}`:n}
  if(!t){const w=near(['water'],2);t=w?'Open water':''}
- $('#area').textContent=t}
+ $('#area').textContent=t;return t}
 
 function seeIt(m){if(!seen.has(m.id)){seen.add(m.id);store.set('mm-seen',[...seen]);drawRail()}}
 function select(m,fly){
@@ -445,7 +446,7 @@ $('#kMk').onclick=addMarker;$('#kNet').onclick=()=>{netAuto=false;setNet(!netOn)
 addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')){if(e.key==='Escape')e.target.blur();return}
  const k=e.key;
  if(k==='/'){e.preventDefault();if($('#app').classList.contains('closed'))toggleIdx();$('#q').focus()}
- else if(k==='Escape')close();else if(k==='t'||k==='T'){netAuto=false;setNet(!netOn)}else if(/^[1-5]$/.test(k)&&dest&&!dest.flight){const m=modesFor()[+k-1];if(m)setMode(m)}else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
+ else if(k==='Escape'){if($('#locp').classList.contains('on'))toggleLoc(false);else close()}else if(k==='l'||k==='L')toggleLoc();else if(k==='t'||k==='T'){netAuto=false;setNet(!netOn)}else if(/^[1-5]$/.test(k)&&dest&&!dest.flight){const m=modesFor()[+k-1];if(m)setMode(m)}else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
  else if(k==='q'||k==='Q')setTab(TABS[(TABS.indexOf(tab)+2)%3]);else if(k==='e'||k==='E')setTab(TABS[(TABS.indexOf(tab)+1)%3]);
  else if(k==='ArrowDown'){e.preventDefault();step(1)}else if(k==='ArrowUp'){e.preventDefault();step(-1)}
  else if(k==='Enter'&&(sel||dest)&&!e.target.closest('button'))$('#kWay').click()});
@@ -494,7 +495,9 @@ function boot(){
   }
   map.on('click','flight-hit',e=>{const id=e.features?.[0]?.properties.id;const m=ALL.find(x=>x.id===id);if(m)select(m,false)});
   const meEl=document.createElement('div');meEl.id='me';meEl.innerHTML='<svg width="30" height="30" viewBox="0 0 30 30" aria-label="You"><circle cx="15" cy="15" r="13" fill="#1e2230" fill-opacity=".8"/><path d="M15 5l7 18-7-4.5-7 4.5z" fill="#fff" stroke-linejoin="round"/></svg>';
-  meMarker=new maplibregl.Marker({element:meEl}).setLngLat(ll(HOME)).addTo(map);
+  meMarker=new maplibregl.Marker({element:meEl,draggable:true}).setLngLat(ll(HOME)).addTo(map);
+  meMarker.on('dragstart',()=>meEl.classList.add('drag'));meMarker.on('dragend',()=>{meEl.classList.remove('drag');const p=meMarker.getLngLat();setMe(p.lat,p.lng,'Dropped pin',false)});
+  meEl.title='You are here. Drag to move, click for location options';meEl.addEventListener('click',e=>{e.stopPropagation();if(!meEl.classList.contains('drag'))toggleLoc(true)});
   ready=true;$('#load').remove();
   let aT,cT=0;map.on('move',()=>{place();const t=performance.now();if(t-cT>120){cT=t;cluster()}});map.on('moveend',cluster);map.on('moveend',()=>{clearTimeout(aT);aT=setTimeout(areaName,80)});
   map.on('rotate',()=>{meEl.firstChild.style.transform=`rotate(${-map.getBearing()}deg)`});
@@ -588,6 +591,49 @@ function osrmSteps(rt){const out=[];for(const leg of rt.legs||[])for(const s of 
  if(mod.startsWith('slight')&&m.type!=='depart')t=t.replace('Turn','Bear');
  out.push({t,a:m.type,dir:mod,mi:s.distance/1609.34,min:s.duration/60,at:m.location||null})}return out}
 
+// ----- where you are: location services, address search, drag the arrow, or the spot under the ring -----
+let watchId=null;
+function setMe(lat,lon,label,fly=true){Object.assign(HOME,{lat:+lat,lon:+lon,label:label||'Custom location'});store.set('mm-me',{lat:HOME.lat,lon:HOME.lon,label:HOME.label});
+ if(meMarker)meMarker.setLngLat(ll(HOME));drawPins();render();locUI();
+ if(dest&&!dest.flight){routes={};planRoutes();fitRoute()}else if(fly&&ready)map.flyTo({center:ll(HOME),zoom:Math.max(map.getZoom(),14),essential:true,...(RM()?{duration:0}:{})});
+ if(watchId===null)toast('You are now at '+HOME.label)}
+function locate(follow){if(!window.isSecureContext)return locMsg('Location services need the https version of this page.');if(!navigator.geolocation)return locMsg('This browser has no location services.');
+ const ok=p=>{const c=p.coords;if(watchId!==null&&miles(HOME,{lat:c.latitude,lon:c.longitude})<.012)return;setMe(c.latitude,c.longitude,follow?'Live location':'Current location',watchId===null||!locFollowFlown);locFollowFlown=true;locMsg(`Accurate to about ${Math.round(c.accuracy*3.28)} ft.`)},
+  bad=e=>{locMsg(e.code===1?'Location is blocked. Allow it for this site in your browser settings, or search an address instead.':'Could not get your location. Try again or search an address.');stopFollow()};
+ locMsg('Finding you…');
+ if(follow){stopFollow();locFollowFlown=false;watchId=navigator.geolocation.watchPosition(ok,bad,{enableHighAccuracy:true,maximumAge:10000,timeout:20000})}
+ else navigator.geolocation.getCurrentPosition(ok,bad,{enableHighAccuracy:true,timeout:12000,maximumAge:60000})}
+let locFollowFlown=false;
+function stopFollow(){if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;locUI()}
+async function geocode(q){
+ if(window.GP_CONFIG&&GP_CONFIG.hereKey){try{const r=await fetch(`https://geocode.search.hereapi.com/v1/geocode?q=${encodeURIComponent(q)}&limit=5&at=${HOME.lat},${HOME.lon}&lang=en-US&apiKey=${encodeURIComponent(GP_CONFIG.hereKey)}`);
+  if(r.ok){const j=await r.json();if(j.items&&j.items.length)return j.items.map(i=>({n:i.title,lat:i.position.lat,lon:i.position.lng}))}}catch(e){}}
+ const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`,{headers:{'Accept-Language':'en'}});const j=await r.json();
+ return j.map(i=>({n:i.display_name,lat:+i.lat,lon:+i.lon}))}
+function locMsg(t){const el=$('#locp .lm');if(el)el.textContent=t||''}
+function locUI(){const p=$('#locp');if(!p)return;p.querySelector('.lc b').textContent=HOME.label||'Sample home (East Village)';
+ p.querySelector('#lFollow').setAttribute('aria-pressed',watchId!==null);p.querySelector('#lFollow').textContent=watchId!==null?'Stop following me':'Follow me as I move'}
+function toggleLoc(on){const p=$('#locp');on=on??!p.classList.contains('on');p.classList.toggle('on',on);if(on){locUI();setTimeout(()=>$('#lq').focus(),50)}}
+{const p=document.createElement('div');p.id='locp';p.setAttribute('role','dialog');p.setAttribute('aria-label','Set your location');
+ p.innerHTML=`<div class="lh"><b>Your location</b><button class="x" id="lx" aria-label="Close">✕</button></div>
+ <p class="lc">Now: <b></b></p>
+ <button class="pri" id="lGps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>Use my current location</button>
+ <button id="lFollow" aria-pressed="false">Follow me as I move</button>
+ <form id="lf"><input id="lq" type="search" placeholder="Search an address or place" autocomplete="off" aria-label="Search an address or place"><button type="submit">Go</button></form>
+ <ol id="lr"></ol>
+ <div class="lrow"><button id="lRing">Use the spot under the ring</button><button id="lReset">Reset</button></div>
+ <p class="lt">Tip: drag the arrow on the map to move yourself.</p><p class="lm" aria-live="polite"></p>`;
+ $('#map').appendChild(p);
+ $('#lx').onclick=()=>toggleLoc(false);$('#lGps').onclick=()=>{stopFollow();locate(false)};$('#lFollow').onclick=()=>watchId!==null?(stopFollow(),locMsg('Stopped following.')):locate(true);
+ $('#lRing').onclick=()=>{if(!ready)return;const c=map.getCenter();setMe(c.lat,c.lng,areaName()||'Pinned spot',false)};
+ $('#lReset').onclick=()=>{stopFollow();store.set('mm-me',null);setMe(HOME0.lat,HOME0.lon,'Sample home (East Village)')};
+ $('#lf').onsubmit=async e=>{e.preventDefault();const q=$('#lq').value.trim();if(!q)return;locMsg('Searching…');$('#lr').innerHTML='';
+  try{const res=await geocode(q);if(!res.length)return locMsg('No matches. Try a fuller address.');locMsg('');
+   $('#lr').innerHTML=res.map((r,i)=>`<li><button data-i="${i}">${esc(r.n)}</button></li>`).join('');
+   $('#lr').querySelectorAll('button').forEach(b=>b.onclick=()=>{const r=res[+b.dataset.i];setMe(r.lat,r.lon,r.n.split(',').slice(0,2).join(','));$('#lr').innerHTML='';$('#lq').value=''})}
+  catch(err){locMsg('Search is unavailable right now. Drag the arrow instead.')}};
+}
+$('#kLoc').onclick=()=>toggleLoc();
 setRange(mon,addD(mon,7),'week');syncKeys();
 if(window.maplibregl)boot();else{$('#load').textContent='The map library did not load. Check your connection and reload.'}
 }

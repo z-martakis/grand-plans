@@ -293,3 +293,19 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #route .tp-tog span{font-size:12px;color:#a9b0c2}
 #route .lerr{margin:0;font-size:12px;color:#ffb020}
 #route.tuck{opacity:.25;pointer-events:none}
+#me{cursor:grab}#me.drag{cursor:grabbing}#me.drag svg{transform:scale(1.25)}
+#locp{position:absolute;right:16px;bottom:16px;z-index:6;width:min(340px,calc(100% - 32px));background:#262b3a;color:#fff;border-radius:10px;border-top:3px solid #4aa8ff;padding:14px;box-shadow:0 14px 34px rgba(0,0,0,.4);display:none;gap:8px;font-family:Barlow,sans-serif}
+#locp.on{display:grid}
+#locp .lh{display:flex;justify-content:space-between;align-items:center}#locp .lh b{font:700 20px "Barlow Condensed",sans-serif;text-transform:uppercase}
+#locp .x{background:none;color:#a9b0c2;font-size:18px;min-height:0;padding:4px}
+#locp p{margin:0;font-size:13px;color:#a9b0c2}#locp .lc b{color:#fff;font-weight:600}
+#locp button{min-height:40px;border-radius:6px;background:rgba(255,255,255,.08);color:#fff;font:600 14px Barlow,sans-serif;padding:0 12px;text-align:left}
+#locp button:hover{background:rgba(255,255,255,.15)}
+#locp .pri{background:#4aa8ff;color:#0e1a2e;display:flex;align-items:center;gap:8px;font-weight:700}#locp .pri:hover{background:#6db9ff}
+#locp .pri svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+#locp #lFollow[aria-pressed="true"]{background:#2bd67b;color:#0e2a1a}
+#locp form{display:flex;gap:6px}#locp input{flex:1;min-width:0;height:40px;border-radius:6px;border:1px solid #4a5166;background:#1e2230;color:#fff;padding:0 10px;font:15px Barlow,sans-serif}
+#locp form button{flex:none}
+#locp ol{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:200px;overflow:auto}#locp ol button{width:100%;font-weight:500;font-size:13px;line-height:1.3;padding:8px 10px}
+#locp .lrow{display:flex;gap:6px}#locp .lrow button{flex:1;font-size:13px;text-align:center}
+#locp .lm:empty{display:none}#locp .lm{color:#ffd25a}
