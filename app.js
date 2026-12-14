@@ -249,14 +249,24 @@ function showPlace(f){
  $('#cx').onclick=close;$('#cw').onclick=toggleDest;
 }
 function close(){if(tab!=='map')return setTab('map');sel=null;$('#card').classList.remove('on');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}render();syncKeys()}
-function toggleDest(){if(!sel)return;const same=dest&&dest.lat===sel.lat&&dest.lon===sel.lon;dest=same?null:sel;toast(dest?`Destination set · ${fmtMi(miles(HOME,dest))}`:'Destination removed');
- if(sel.poi){$('#cw').textContent=dest?'Remove destination':'Set destination';drawPins()}else select(sel,false)}
-function syncKeys(){$('#kWay span').textContent=sel&&dest===sel?'Remove destination':'Set destination';$('#kWay').disabled=!sel}
+function toggleDest(){if(!sel)return;const same=dest&&dest.lat===sel.lat&&dest.lon===sel.lon;dest=same?null:sel;
+ if(dest){ // get the card out of the way and show the whole route, like a GPS
+  sel=null;$('#card').classList.remove('on');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  render();syncKeys();routeBar();fitPts(dest.flight?gc(AP[dest.flight[0]],AP[dest.flight[1]]):gc(HOME,dest,24));
+ }else{toast('Destination removed');routeBar();if(sel.poi){$('#cw').textContent='Set destination';drawPins()}else select(sel,false)}}
+function eta(d){if(dest&&dest.flight)return fmtH(dest.len)+' flight';const walk=d/3,drive=d/12+.08;return d<1.5?`${Math.max(1,Math.round(walk*60))} min walk`:drive<1?`${Math.round(drive*60)} min drive`:fmtH(d/45)+' drive'}
+function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');return}
+ const d=dest.flight?miles(AP[dest.flight[0]],AP[dest.flight[1]]):miles(HOME,dest),name=dest.poi?dest.n:dest.title,ic=dest.poi?dest.c:(dest.icon||'pin');
+ el.innerHTML=`<span class="ri">${ICONS.svg(ic)}</span><span class="rt"><small>Destination</small><b>${esc(name)}</b><span>${fmtMi(d)} · ${eta(d)}</span></span><button id="rd">Details</button><button id="rx" aria-label="Remove destination">✕</button>`;
+ el.classList.add('on');
+ $('#rd').onclick=()=>{dest.poi?(sel=dest,$('#card').classList.add('on'),place()):select(dest,false)};
+ $('#rx').onclick=()=>{dest=null;routeBar();render();syncKeys();toast('Destination removed')}}
+function syncKeys(){$('#kWay span').textContent=(sel&&dest===sel)||(!sel&&dest)?'Remove destination':'Set destination';$('#kWay').disabled=!sel&&!dest}
 function addMarker(){if(!ready)return;const c=map.getCenter();marks.push({lat:+c.lat.toFixed(5),lon:+c.lng.toFixed(5)});store.set('mm-marks',marks);toast('Marker added under the ring');drawPins()}
 function step(n){const v=vis();if(!v.length)return;const i=sel&&!sel.poi?v.indexOf(sel):-1;select(v[(i+n+v.length)%v.length],true);$('#m-'+sel.id)?.scrollIntoView({block:'nearest'})}
 let tt;function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
 const RM=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-const pad=()=>{const w=boxM().width;return w>620?{top:110,bottom:80,left:60,right:60}:{top:90,bottom:40,left:30,right:30}};
+const pad=()=>{const w=boxM().width,b=dest?150:80;return w>620?{top:130,bottom:b,left:80,right:260}:{top:100,bottom:b,left:30,right:30}};
 function flyTo(m){if(!ready)return;
  if(m.flight){const pts=gc(AP[m.flight[0]],AP[m.flight[1]]);return fitPts(pts)}
  const w=boxM().width;map.flyTo({center:ll(m),zoom:Math.max(map.getZoom(),14.5),padding:{left:0,top:120,right:w>620?240:0,bottom:0},speed:1.4,essential:true,...(RM()?{duration:0}:{})})}
@@ -265,14 +275,14 @@ function fitVisible(){const v=vis();if(!v.length)return;const pts=[ll(HOME)];for
 function toggleIdx(){$('#app').classList.toggle('closed');setTimeout(()=>{map?.resize();place()},320)}
 function toggleView(){if(!ready)return;pitched=!pitched;map.easeTo({pitch:pitched?55:0,bearing:pitched?-17:0,duration:RM()?0:800});$('#kView span').textContent=pitched?'2D view':'3D view'}
 $('#kRe').onclick=()=>ready&&map.flyTo({center:ll(HOME),zoom:Math.max(map.getZoom(),13.5),...(RM()?{duration:0}:{})});
-$('#kMk').onclick=addMarker;$('#kX').onclick=close;$('#kWay').onclick=toggleDest;$('#kIdx').onclick=toggleIdx;$('#kView').onclick=toggleView;
+$('#kMk').onclick=addMarker;$('#kX').onclick=close;$('#kWay').onclick=()=>{if(!sel&&dest){dest=null;routeBar();render();syncKeys();toast('Destination removed')}else toggleDest()};$('#kIdx').onclick=toggleIdx;$('#kView').onclick=toggleView;
 addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')){if(e.key==='Escape')e.target.blur();return}
  const k=e.key;
  if(k==='/'){e.preventDefault();if($('#app').classList.contains('closed'))toggleIdx();$('#q').focus()}
  else if(k==='Escape')close();else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
  else if(k==='q'||k==='Q')setTab(TABS[(TABS.indexOf(tab)+2)%3]);else if(k==='e'||k==='E')setTab(TABS[(TABS.indexOf(tab)+1)%3]);
  else if(k==='ArrowDown'){e.preventDefault();step(1)}else if(k==='ArrowUp'){e.preventDefault();step(-1)}
- else if(k==='Enter'&&sel&&!e.target.closest('button'))toggleDest()});
+ else if(k==='Enter'&&(sel||dest)&&!e.target.closest('button'))$('#kWay').click()});
 addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(id&&id!==sel?.id)openId(id)});
 
 function svgImage(svg,size){return new Promise((res,rej)=>{const img=new Image(size,size);img.onload=()=>res(img);img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
