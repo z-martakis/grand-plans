@@ -435,3 +435,4 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #help kbd{min-width:26px;height:26px;padding:0 6px;border-radius:6px;border:1px solid rgba(255,255,255,.45);display:grid;place-items:center;font:700 12px Barlow,sans-serif}
 #help .pri{min-height:44px;border-radius:6px;background:var(--pink);color:#fff;font:700 18px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em}
 @media (max-width:760px){#help li{grid-template-columns:120px minmax(0,1fr)}#help .hk{display:none}#help h2{font-size:32px}}
+@media (max-width:760px){#help{place-items:start center}}

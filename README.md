@@ -1,27 +1,44 @@
 # Grand Plans
 
-My calendar, reimagined as an open-world game map. Every event becomes a **mission** pinned at its real location on a live world map. Dinner with a partner becomes "Meet Jordan" with a one-line brief, and flights become routes across the globe.
+**My calendar, reimagined as an open-world game map.** Every event becomes a *mission* pinned where it really happens, on a live map of the real world. Dinner plans become a story mission with a brief, flights become routes across the globe, and the week reads like a game's pause map.
 
 **Live site:** https://z-martakis.github.io/grand-plans/
 
+![Grand Plans](og.png)
+
+## Try it
+- The public site runs on **demo missions** (made-up names and plans, real places and routes).
+- Press **?** for the controls, **P** to replay the intro, **Y** for the year in review.
+- Click any pin, then **Set destination** to get live routes by car, subway, bike or on foot.
+
 ## What it does
-- **Live world map.** It opens on a globe and flies into the week. It shows real streets, parks, water and 3D buildings anywhere on Earth, in an original pastel game-map style.
-- **Missions from the calendar.** Story missions are filled pins and optional ones are outlined. Each card has a brief, the time, the place and the distance from home.
-- **Flights.** They're drawn as great-circle routes from airport to airport, with a plane marker, flight time and arrival time.
-- **The Index** (I), with filters for each mission type, search, a day strip and a **date filter**: this week, next week, this month, the next 30 days, the next 3 months, all upcoming, or custom dates.
-- **Map, Brief and Progress tabs** (Q and E): a day-by-day mission log, and completion by type plus miles flown.
-- **Game-style controls:** Set or remove destination (Enter), add a marker (M), recenter on you (R), a 2D/3D view toggle (V), and a cursor ring that names the street or neighborhood under it.
-- **Real places as a secondary layer.** Banks, food, car dealers and golf courses come from OpenStreetMap and have their own toggles.
-- **Small touches:** a yellow diamond on unseen missions, an hourglass for missions starting soon, a shaded zone for the mission in progress, and share links that open a single mission.
+- **Live world map.** Opens with a cinematic globe spin and a dive into the city. Real streets, parks, water and 3D buildings anywhere on Earth, in an original pastel game-map style.
+- **Google Calendar, read only.** Sign in and your events become missions. Places are geocoded, flights are detected and drawn airport to airport, and everything stays in your browser. A recording mode hides real event names.
+- **AI mission writer.** Claude turns "Dinner w/ a friend 8pm" into a mission title and a one-line brief, with strict rules never to use anyone's name. A built-in writer works offline.
+- **Flights.** Detected from the event text, chained trip to trip, and optionally verified by flight number (airline, aircraft, terminal, real times).
+- **Getting there.** Live traffic and transit from HERE, turn-by-turn steps, and a full tri-state transit map (subway, PATH, LIRR, Metro-North, NJ Transit) built from public GTFS data.
+- **Dense, real city.** Restaurants, cafés, bars, gyms, theaters, banks and more from OpenStreetMap, each with its own icon (over 100 original icons).
+- **Game touches.** Story and optional missions, a "Mission complete" banner, a progress tab, a yellow diamond for unseen missions, an hourglass for missions starting soon, and keyboard shortcuts for everything.
+- **Year in review.** Missions, miles flown, cities, hours of plans, busiest month, mission mix, favorite spot and farthest mission.
+- **Works on phones.** Bottom-sheet mission cards and shortcut chips.
+
+![Year in review](docs/year-in-review.png)
+
+## How it was built with AI
+I built this in one day by pairing with **Claude** (Anthropic), going step by step: a look-and-feel mockup, a real map, Google Calendar, then polish. I directed the product and design; Claude researched data sources and APIs, wrote and tested the code, fixed what I flagged from screenshots, and deployed each step.
+
+A few things it had to figure out along the way:
+- Google's terms don't allow Google route data on a non-Google map, so live routing uses HERE and the "Live" button deep-links to Google Maps.
+- Transit lines and stations were built from public GTFS feeds (`tools/build_transit.py`), and airports from OurAirports (`tools/build_airports.py`).
+- A flight once parsed as "USA → TPA" ("USA" is a real airport code in North Carolina), which led to stricter airport detection and trip chaining.
 
 ## How it's built
-- Plain HTML, CSS and JavaScript, with no build step. It's hosted on GitHub Pages.
-- [MapLibre GL JS](https://maplibre.org/) 5 with globe projection, on [OpenFreeMap](https://openfreemap.org/) vector tiles (OpenMapTiles schema, © OpenStreetMap contributors).
-- `mapstyle.js` is the custom map style, `data.js` holds the missions (sample data for now) and `app.js` is the app.
-- Built step by step with Claude (Anthropic) as a pair: research, design, code and deployment.
+- Plain HTML, CSS and JavaScript, no build step, hosted on GitHub Pages.
+- [MapLibre GL JS](https://maplibre.org/) 5 with globe projection on [OpenFreeMap](https://openfreemap.org/) vector tiles (© OpenStreetMap contributors).
+- `app.js` is the app, `cal.js` reads Google Calendar and writes missions, `live.js` calls HERE, `mapstyle.js` is the map style, `icons.js` the icon set and `data.js` the demo missions.
+- Keys in `config.js` are public by design: the HERE key is locked to this domain, and the Google client ID only signs in invited test users. Personal keys (Claude, flight lookup) are pasted into the site and stay in your browser.
 
-## Roadmap
-- Read events from Google Calendar (read only) and turn them into missions automatically.
-- Geocode event locations and detect flights from confirmation emails or the event text.
+## Privacy
+Calendar events are read only, never changed, and never leave your browser except to look up places (HERE or OpenStreetMap), flight numbers (if you add a key) and mission text (Claude, only if you turn it on). The public demo uses made-up names.
 
-Inspired by open-world game maps. All art, icons and styling are original.
+Inspired by open-world game maps. All art, icons and styling are original, and this project isn't affiliated with any game or studio.
