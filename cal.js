@@ -92,18 +92,33 @@ function write(ev){ // ev: {summary,place,start,len}
 let AIR=null,AIRCITY=null;
 async function airports(){if(AIR)return AIR;const r=await fetch('airports.json');AIR=await r.json();AIRCITY={};
  for(const [k,v] of Object.entries(AIR)){const c=v[1].toLowerCase();if(!AIRCITY[c]||AIR[AIRCITY[c]][4]<v[4])AIRCITY[c]=k}return AIR}
-function flightOf(ev,home){
- const all=ev.summary+' '+(ev.location||'')+' '+(ev.description||'').slice(0,2000);
+// Airport codes need a strong signal: "(JFK)", "JFK → TPA", "from JFK", "JFK-TPA" or the event location.
+// Bare capital words elsewhere are ignored (USA, CEO and NYC are not where you fly from).
+const NOTAIR=new Set(['USA','CEO','CFO','COO','CTO','VIP','NYC','EST','EDT','PST','PDT','CST','CDT','MST','UTC','GMT','THE','AND','FOR','YOU','DAY','RSVP','PDF','APP','FAQ','TBD','TBA','ETA','ETD','SEAT','ROW','REF','PNR']);
+function airCodes(txt,strongOnly){const out=[];const add=c=>{c=c.toUpperCase();if(AIR[c]&&!NOTAIR.has(c)&&!out.includes(c))out.push(c)};
+ for(const m of txt.matchAll(/\(([A-Z]{3})\)/g))add(m[1]);
+ for(const m of txt.matchAll(/\b([A-Z]{3})\s*(?:→|->|–|—|-|to)\s*([A-Z]{3})\b/g)){add(m[1]);add(m[2])}
+ for(const m of txt.matchAll(/\b(?:from|depart\w*|leaving|arriv\w*|to)\s+([A-Z]{3})\b/g))add(m[1]);
+ if(!strongOnly)for(const m of txt.matchAll(/\b([A-Z]{3})\b/g))if(AIR[m[1]]&&AIR[m[1]][4]>=3)add(m[1]);
+ return out}
+function cityAir(name){const c=name.trim().toLowerCase().replace(/^(new york city|nyc)$/,'new york');return AIR[name.trim().toUpperCase()]&&!NOTAIR.has(name.trim().toUpperCase())?name.trim().toUpperCase():AIRCITY[c]||null}
+function homeAir(home){const k=S.get('gp-home-air','');if(AIR[k])return k;
+ let best=null,bd=1e9;for(const [c,v] of Object.entries(AIR)){if(v[4]<3)continue;const d=miles(home,{lat:v[2],lon:v[3]});if(d<bd){bd=d;best=c}}
+ if(best&&AIR[best][1]==='New York'&&AIR.JFK)return 'JFK';return best}
+function flightOf(ev,ctx){
  if(!/\bflight\b|\bfly(ing)? to\b|✈|\b(airlines?|airways)\b|\b[A-Z][A-Z0-9]\s?\d{2,4}\b/i.test(ev.summary))return null;
- const codes=[...new Set((all.match(/\b[A-Z]{3}\b/g)||[]).filter(c=>AIR[c]))];
- let to=null,from=null;
- const m=ev.summary.match(/\bto\s+([A-Za-zÀ-ÿ .'-]+?)(\s*\(|\s+on\b|\s+at\b|$)/i);
- if(m){const c=m[1].trim().toLowerCase();if(AIR[m[1].trim().toUpperCase()])to=m[1].trim().toUpperCase();else if(AIRCITY[c])to=AIRCITY[c]}
- if(codes.length>=2){from=codes[0];to=to&&to!==from?to:codes[1]}
- else if(codes.length===1){if(to&&to!==codes[0])from=codes[0];else to=codes[0]}
+ const loc=ev.location||'',desc=(ev.description||'').slice(0,3000);
+ // destination: "to Tampa" or "to TPA" in the title wins
+ let to=null,from=null;const m=ev.summary.match(/\bto\s+([A-Za-zÀ-ÿ .'-]+?)(\s*\(|\s+on\b|\s+at\b|\s*[-–—|]|$)/i);if(m)to=cityAir(m[1]);
+ const strong=[...airCodes(ev.summary,false),...airCodes(loc,false),...airCodes(desc,true)].filter((c,i,a)=>a.indexOf(c)===i);
+ if(!to&&/^[A-Z]{3}$/.test(loc.trim().split(/\s+/).pop()||'')&&strong.length>=2)to=strong[1];
+ from=strong.find(c=>c!==to)||null;
+ if(strong.length&&!to){to=strong.length>1?strong[1]:strong[0];if(to===from)from=null}
  if(!to)return null;
- if(!from){let best=null,bd=1e9;for(const [k,v] of Object.entries(AIR)){if(v[4]<3)continue;const d=miles(home,{lat:v[2],lon:v[3]});if(d<bd){bd=d;best=k}}from=best}
- return from&&from!==to?[from,to]:null;
+ // no origin in the event: continue the trip from the last flight's destination, otherwise your home airport
+ if(!from)from=ctx.last&&ctx.last.to!==to&&ev.startMs-ctx.last.t<45*864e5?ctx.last.to:ctx.home;
+ if(!from||from===to)return null;
+ return [from,to];
 }
 
 /* ---------- geocoding (HERE first, then OpenStreetMap), cached in this browser ---------- */
@@ -154,7 +169,8 @@ async function sync(progress){
  let cals=await listCalendars();const saved=S.get('gp-cals',null);if(saved)cals=cals.map(c=>({...c,on:saved.includes(c.id)}));S.set('gp-cal-list',cals);
  const evs=[];for(const c of cals.filter(c=>c.on)){progress(`Reading ${c.name}…`);for(const e of await listEvents(c.id,from,to))evs.push([c,e])}
  await airports();
- const missions=[],usedAir={},cities=[],seenCity=[...MM.cities];let skipped=0,n=0;
+ const missions=[],usedAir={},cities=[],seenCity=[...MM.cities];let skipped=0,n=0;const fctx={home:homeAir(home),last:null};
+ evs.sort((a,b)=>new Date(a[1].start?.dateTime||a[1].start?.date)-new Date(b[1].start?.dateTime||b[1].start?.date));
  for(const [c,e] of evs){n++;
   if(e.status==='cancelled'||['workingLocation','outOfOffice','focusTime','birthday'].includes(e.eventType))continue;
   if((e.attendees||[]).some(a=>a.self&&a.responseStatus==='declined'))continue;
@@ -162,7 +178,7 @@ async function sync(progress){
   const end=allDay?new Date(e.end.date+'T00:00'):new Date(e.end.dateTime);
   const len=Math.max(.25,(end-start)/3600e3),summary=(e.summary||'Busy').trim();
   const base={id:'g'+hash(c.id+'|'+e.id),at:localAt(start),len:+len.toFixed(2),orig:summary,link:e.htmlLink||''};
-  const fl=flightOf(e,home);
+  const fl=flightOf({...e,summary,startMs:+start},fctx);if(fl)fctx.last={to:fl[1],t:+end};
   if(fl){for(const k of fl){const v=AIR[k];usedAir[k]={n:k,city:v[1],lat:v[2],lon:v[3]}}
    const w=write({summary,place:AIR[fl[1]][1],start,len,allDay});
    missions.push({...base,flight:fl,type:'travel',icon:'plane',main:1,mono:'✈',title:w.type==='travel'?w.title:'Wheels Up',brief:`Wheels up to ${AIR[fl[1]][1]}. Clear security early, the gate closes 15 minutes before departure.`});continue}
@@ -239,6 +255,7 @@ function ui(){
    <div class="ck" ${ai?'':'hidden'}><input id="calKey" type="password" placeholder="${hasKey?'API key saved in this browser':'Anthropic API key'}" autocomplete="off" aria-label="Anthropic API key">
    <p class="cm">Your key stays in this browser. Event titles, places and times are sent to Anthropic to write missions; Claude is told never to use anyone's name.</p>
    ${c?'<button id="calAi">Rewrite my missions with Claude</button>':''}</div></fieldset>
+  <label class="ca">Home airport <input id="calAir" maxlength="3" autocomplete="off" value="${esc(S.get('gp-home-air',''))}" placeholder="Auto" aria-label="Home airport code"></label>
   <label class="cp"><input type="checkbox" id="calPriv" ${CAL.priv()?'checked':''}> Recording mode: hide real event names and links</label>
   ${c?'<button class="dz" id="calClear">Disconnect and clear my events</button>':''}
   <p class="cm cst" aria-live="polite"></p>`;
@@ -252,6 +269,7 @@ function ui(){
   p.querySelectorAll('input[name=cwr]').forEach(i=>i.onchange=()=>{S.set('gp-ai-on',i.value==='1');p.querySelector('.ck').hidden=i.value!=='1'});
   const k=p.querySelector('#calKey');k.onchange=()=>{const v=k.value.trim();if(v){S.set('gp-ai-key',v);k.value='';k.placeholder='API key saved in this browser';st('Key saved in this browser.')}};
   p.querySelector('#calAi')&&(p.querySelector('#calAi').onclick=async e=>{e.target.disabled=true;const d=S.get('gp-cal',null);try{if(k.value.trim())k.onchange();await aiWrite(d,st);S.set('gp-cal',d);st('Done. Reloading your map…');setTimeout(()=>location.reload(),600)}catch(er){st('Claude could not write missions: '+er.message);e.target.disabled=false}});
+  p.querySelector('#calAir').onchange=e=>{const v=e.target.value.trim().toUpperCase();e.target.value=v;S.set('gp-home-air',v);st(v?`Flights with no origin will start at ${v}. Sync now to apply.`:'Home airport set to automatic. Sync now to apply.')};
   p.querySelector('#calPriv').onchange=e=>{S.set('gp-priv',e.target.checked);st(e.target.checked?'Real event names are hidden.':'Real event names are shown.')};
   p.querySelector('#calClear')&&(p.querySelector('#calClear').onclick=()=>{if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});
    for(const x of ['gp-cal','gp-cal-list','gp-cals','gp-geo','gp-ai','gp-consented'])S.del(x);S.set('gp-cal-mode','demo');location.reload()});

@@ -354,3 +354,4 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #passed em{font:500 14px Barlow,sans-serif;font-style:normal;color:var(--mute)}
 @keyframes pIn{0%{opacity:0;transform:scale(1.15)}10%{opacity:1;transform:scale(1)}85%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#passed.on{animation:none;opacity:1}#intro small,#intro h1 span,#intro p{animation:none;opacity:1}}
+#calp .ca input{width:70px;min-height:34px;border-radius:6px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:#fff;padding:0 8px;font:600 14px Barlow,sans-serif;text-transform:uppercase}
