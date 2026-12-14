@@ -217,3 +217,10 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #route #rg svg{width:18px;height:18px;fill:#34a853}
 #route #rg:hover{background:rgba(255,255,255,.16)}
 @media (max-width:620px){#route #rg{padding:0 9px}}
+#route .rt span em{font-style:normal}
+#route em.tr{color:#ffb020;font-weight:600}#route em.tr.bad{color:#ff5a5a}
+#route em.ln{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--lc);color:#fff;font:700 12px/18px Barlow,sans-serif;text-align:center}
+#route .modes u.lv{display:inline-block;width:7px;height:7px;border-radius:50%;background:#2bd67b;margin-right:4px;vertical-align:1px;text-decoration:none;box-shadow:0 0 0 0 rgba(43,214,123,.6);animation:lv 2s infinite}
+@keyframes lv{70%{box-shadow:0 0 0 5px rgba(43,214,123,0)}100%{box-shadow:0 0 0 0 rgba(43,214,123,0)}}
+@media (prefers-reduced-motion:reduce){#route .modes u.lv{animation:none}}
+#route em.nb{white-space:nowrap}

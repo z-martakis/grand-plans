@@ -273,7 +273,7 @@ const metroOf=p=>METROS.find(c=>miles(p,{lat:c[1],lon:c[2]})<c[3]);
 function origin(){if(miles(HOME,dest)<80)return {lat:HOME.lat,lon:HOME.lon,name:'Home'};
  const a=Object.entries(AP).sort((x,y)=>miles(x[1],dest)-miles(y[1],dest))[0];return {lat:a[1].lat,lon:a[1].lon,name:a[0]}}
 function modesFor(){const o=origin(),d=miles(o,dest),m=metroOf(o),n=metroOf(dest);
- return MODE_KEYS.filter(k=>k==='subway'?(m&&m===n&&d>.7):!(MODES[k].max&&d>MODES[k].max))}
+ return MODE_KEYS.filter(k=>k==='subway'?(d>.7&&(window.LIVE&&LIVE.on()?d<80:m&&m===n)):!(MODES[k].max&&d>MODES[k].max))}
 function defaultMode(){const ok=modesFor(),d=miles(origin(),dest);if(mode&&ok.includes(mode))return mode;return d<1.2?'walk':ok.includes('subway')?'subway':'drive'}
 function estimate(k,o){const d=miles(o,dest),line=gc(o,dest,24);
  if(k==='subway'){const walk=Math.min(d,.5)*2/3*60; // walk to and from stations
@@ -284,11 +284,18 @@ async function osrm(k,o){const prof=MODES[k].p,u=`https://routing.openstreetmap.
  try{const r=await fetch(u,{signal:ctl.signal});const j=await r.json();const rt=j.routes&&j.routes[0];if(!rt)throw 0;
   return {line:rt.geometry.coordinates,min:rt.duration/60,mi:rt.distance/1609.34}}finally{clearTimeout(t)}}
 // fill routes[] for every mode; real streets where possible, estimates otherwise
-async function planRoutes(){const id=++routeReq,o=origin(),key=`${o.lat},${o.lon}>${dest.lat},${dest.lon}`;
- if(routes.key===key)return;routes={key};for(const k of modesFor())routes[k]=estimate(k,o);routeBar();drawRoute();
- const jobs=['drive','bike','walk'].filter(k=>routes[k]).map(k=>osrm(k,o).then(r=>{if(id!==routeReq)return;routes[k]=r;
-   if(k==='drive'&&routes.ride)routes.ride={...r,min:r.min+5};routeBar();if(mode===k||(k==='drive'&&mode==='ride'))drawRoute(),fitRoute()}).catch(()=>{}));
- await Promise.all(jobs)}
+// fill routes[] for every mode: live HERE data when a key is set, else real streets from OSRM, else estimates
+async function planRoutes(refresh){const id=++routeReq,o=origin(),key=`${o.lat},${o.lon}>${dest.lat},${dest.lon}`;
+ if(!refresh){if(routes.key===key)return;routes={key};for(const k of modesFor())routes[k]=estimate(k,o);routeBar();drawRoute()}
+ const done=(k,r)=>{if(id!==routeReq||!dest)return;routes[k]=r;if(k==='drive'&&routes.ride)routes.ride={...r,min:r.min+5};
+  routeBar();if(mode===k||(k==='drive'&&mode==='ride')){drawRoute();if(!refresh)fitRoute()}};
+ const live=window.LIVE&&LIVE.on(),d={lat:dest.lat,lon:dest.lon};
+ const jobs=['drive','bike','walk'].filter(k=>routes[k]).map(k=>(live?LIVE.route(k,o,d).catch(()=>osrm(k,o)):osrm(k,o)).then(r=>done(k,r)).catch(()=>{}));
+ if(live&&routes.subway)jobs.push(LIVE.transit(o,d).then(r=>done('subway',r)).catch(()=>{}));
+ await Promise.all(jobs);if(id===routeReq)routes.at=Date.now()}
+// keep live times fresh while a destination is set
+setInterval(()=>{if(dest&&!dest.flight&&window.LIVE&&LIVE.on()&&!document.hidden)planRoutes(true)},120000);
+const mName=k=>k==='subway'&&window.LIVE&&LIVE.on()&&!metroOf(dest)?'Transit':MODES[k].n;
 const fmtMin=m=>m<60?`${Math.max(1,Math.round(m))} min`:fmtH(m/60);
 function curRoute(){return dest&&!dest.flight&&routes[mode]}
 function drawRoute(){if(!ready)return;const r=curRoute(),src=map.getSource('dest');if(!src)return;
@@ -303,8 +310,10 @@ function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');rou
  const name=dest.poi?dest.n:dest.title,ic=dest.poi?dest.c:(dest.icon||'pin');let info='',chips='';
  if(dest.flight){const d=miles(AP[dest.flight[0]],AP[dest.flight[1]]);info=`${dest.flight[0]} → ${dest.flight[1]} · ${fmtMi(d)} · ${fmtH(dest.len)} flight`}
  else{if(!routes[mode])mode=defaultMode();const r=routes[mode],o=origin();
-  info=r?`${fmtMi(r.mi)} · ${r.est?'about ':''}${fmtMin(r.min)} by ${MODES[mode].n.toLowerCase()}${o.name!=='Home'?' from '+o.name:''}`:'Planning route…';
-  chips='<div class="modes" role="radiogroup" aria-label="How to get there">'+modesFor().map((k,i)=>{const r=routes[k];return `<button role="radio" aria-checked="${k===mode}" data-m="${k}" style="--mc:${MODES[k].c}" title="${MODES[k].n} (${i+1})"><svg viewBox="0 0 24 24" aria-hidden="true">${MODES[k].svg}</svg><span><b>${r?fmtMin(r.min):'…'}</b><i>${MODES[k].n}${r&&r.est?' · est.':''}</i></span></button>`}).join('')+'</div>'}
+  info=r?`${fmtMi(r.mi)} · ${r.est?'about ':''}${fmtMin(r.min)} by ${mName(mode).toLowerCase()}${o.name!=='Home'?' from '+o.name:''}`:'Planning route…';
+  if(r&&r.delay>=1)info+=` · <em class="nb tr ${r.delay>=10?'bad':''}">+${Math.round(r.delay)} min traffic</em>`;
+  if(r&&r.lines&&r.lines.length)info+=` · <em class="nb">${r.lines.map(l=>`<em class="ln" style="--lc:${l.c}">${esc(l.n)}</em>`).join(' → ')}</em>${r.leave?` · <em class="nb">leaves ${r.leave.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</em>`:''}`;
+  chips='<div class="modes" role="radiogroup" aria-label="How to get there">'+modesFor().map((k,i)=>{const r=routes[k];return `<button role="radio" aria-checked="${k===mode}" data-m="${k}" style="--mc:${MODES[k].c}" title="${mName(k)} (${i+1})"><svg viewBox="0 0 24 24" aria-hidden="true">${MODES[k].svg}</svg><span><b>${r?fmtMin(r.min):'…'}</b><i>${r&&r.live?'<u class="lv"></u>':''}${mName(k)}${r&&r.est?' · est.':''}</i></span></button>`}).join('')+'</div>'}
  el.style.setProperty('--mc',dest.flight?'#4aa8ff':MODES[mode].c);
  el.innerHTML=`<div class="rr"><span class="ri">${ICONS.svg(ic)}</span><span class="rt"><small>Destination</small><b>${esc(name)}</b><span>${info}</span></span>${gmLink()}<button id="rd">Details</button><button id="rx" aria-label="Remove destination">✕</button></div>${chips}`;
  el.classList.add('on');
