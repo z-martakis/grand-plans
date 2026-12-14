@@ -13,7 +13,19 @@ const ICON={
 };
 const TYPES={all:{n:'All missions',c:'#ffffff'},date:{n:'Dates',c:'#ff4f9a'},work:{n:'Work',c:'#19c2a8'},fit:{n:'Fitness',c:'#ff8a3d'},social:{n:'Social',c:'#a48bff'},travel:{n:'Travel',c:'#4aa8ff'}};
 const KEYS=Object.keys(TYPES).filter(k=>k!=='all');
-const PT={bank:{n:'Banks',c:'#1f8a5b',min:14},food:{n:'Food',c:'#e0533d',min:15},car:{n:'Car dealers',c:'#2f6fd6',min:13},golf:{n:'Golf',c:'#3c9a3f',min:10}};
+const PT={fun:{n:'Things to do',c:'#9b6bff',min:11.5,ic:'party'},bank:{n:'Banks',c:'#1f8a5b',min:14},food:{n:'Food',c:'#e0533d',min:15},car:{n:'Car dealers',c:'#2f6fd6',min:13},golf:{n:'Golf',c:'#3c9a3f',min:10}};
+// everything else to do in the city: small coloured blips, icons when zoomed in (OpenMapTiles poi classes)
+const BL={
+ night:{n:'Nightlife',c:'#ff4f9a',ic:'champagne',cl:['bar','beer','nightclub','alcohol_shop','pub']},
+ cafe:{n:'Cafés',c:'#b9773f',ic:'coffee',cl:['cafe','bakery','ice_cream']},
+ eat:{n:'Food',c:'#e0533d',ic:'food',cl:['restaurant','fast_food']},
+ shop:{n:'Shopping',c:'#9b6bff',ic:'bag',cl:['shop','clothing_store','grocery','jewelry','gift','books','florist','furniture','mobile_phone','toys','shoes','art','music','hardware','department_store','mall','cosmetics','perfumery','convenience']},
+ see:{n:'Sights & culture',c:'#e8a317',ic:'castle',cl:['museum','art_gallery','theatre','cinema','attraction','castle','monument','aquarium','zoo','arts_centre','entertainment','memorial','viewpoint']},
+ fit:{n:'Fitness & sports',c:'#f07f2a',ic:'dumbbell',cl:['fitness','fitness_centre','sports','sports_centre','stadium','swimming','ice_rink','pitch']},
+ green:{n:'Parks',c:'#2bb673',ic:'park',cl:['park','garden','playground','dog_park','nature_reserve']},
+ stay:{n:'Hotels',c:'#2fa8c9',ic:'heart',cl:['lodging','hotel']}};
+const BLK=Object.keys(BL),BLC=['match',['get','class']];for(const k of BLK)BLC.push(BL[k].cl,k);BLC.push('');
+const icOf=k=>BL[k]?BL[k].ic:k,PK=k=>PT[k]||BL[k];
 const POIF={bank:['==',['get','class'],'bank'],food:['in',['get','class'],['literal',['restaurant','fast_food','cafe','bar','beer','ice_cream','bakery']]],car:['==',['get','subclass'],'car'],golf:['any',['==',['get','class'],'golf'],['==',['get','subclass'],'golf_course']]};
 const GLYPH={
  bank:'<path d="M3 9.5L12 4l9 5.5" fill="none" stroke="#1f8a5b" stroke-width="2" stroke-linejoin="round"/><path d="M4 9.5h16v1.5H4z" fill="#1f8a5b"/><path d="M6 12.5v5M10 12.5v5M14 12.5v5M18 12.5v5" stroke="#1f8a5b" stroke-width="2"/><path d="M3.5 18.5h17v2h-17z" fill="#1f8a5b"/><circle cx="12" cy="7.6" r="1.1" fill="#fbfbfd"/>',
@@ -58,9 +70,9 @@ function rangeLabel(){const {from,to}=R,n=Math.round((to-from)/864e5);
  return sd(from)+' – '+sd(addD(to,-1))}
 const isWeek=()=>Math.round((R.to-R.from)/864e5)<=7;
 function drawRail(){$('#rail').innerHTML=Object.entries(TYPES).map(([k,v])=>{const on=k==='all'?hidden.size===0:!hidden.has(k),list=k==='all'?M:M.filter(m=>m.type===k),n=list.length,nu=list.some(m=>!seen.has(m.id));return `<button id="f-${k}" aria-label="${k==='all'?(on?'Hide all':'Show all'):v.n} (${n})" title="${k==='all'?(on?'Hide all':'Show all'):(on?'Hide ':'Show ')+v.n}" aria-pressed="${on}" style="--c:${v.c}" data-k="${k}"><svg class="i" viewBox="0 0 24 24">${ICON[k]}</svg>${k==='all'?'':`<em>${n}</em>`}${nu&&k!=='all'?'<span class="nw"></span>':''}</button>`}).join('')
- +'<hr>'+Object.entries(PT).map(([k,v])=>`<button class="pl" id="f-${k}" data-p="${k}" aria-pressed="${!hiddenP.has(k)}" style="--c:${v.c}" title="${hiddenP.has(k)?'Show':'Hide'} ${v.n}" aria-label="${v.n}">${ICONS.svg(k)}</button>`).join('')}
+ +'<hr>'+Object.entries(PT).map(([k,v])=>`<button class="pl" id="f-${k}" data-p="${k}" aria-pressed="${!hiddenP.has(k)}" style="--c:${v.c}" title="${hiddenP.has(k)?'Show':'Hide'} ${v.n}" aria-label="${v.n}">${ICONS.svg(v.ic||k)}</button>`).join('')}
 $('#rail').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.p){const k=b.dataset.p;hiddenP.has(k)?hiddenP.delete(k):hiddenP.add(k);if(ready)map.setLayoutProperty('poi-'+k,'visibility',hiddenP.has(k)?'none':'visible');drawRail();$('#f-'+k)?.focus();return}
+ if(b.dataset.p){const k=b.dataset.p;hiddenP.has(k)?hiddenP.delete(k):hiddenP.add(k);if(ready)for(const l of (k==='fun'?['poi-fun','poi-funi']:['poi-'+k]))map.setLayoutProperty(l,'visibility',hiddenP.has(k)?'none':'visible');drawRail();$('#f-'+k)?.focus();return}
  const k=b.dataset.k;
  if(k==='all')hidden=hidden.size?new Set():new Set(KEYS);else hidden.has(k)?hidden.delete(k):hidden.add(k);
  $('#head h1').textContent=hidden.size===KEYS.length?'Free roam':rangeLabel();
@@ -242,10 +254,10 @@ function select(m,fly){
  try{history.replaceState(null,'','#'+m.id)}catch(e){}
 }
 function showPlace(f){
- const p={poi:1,id:'poi',n:f.properties['name:en']||f.properties.name||'Unnamed place',c:f.layer.id.slice(4),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],sub:(f.properties.subclass||f.properties.class||'').replace(/_/g,' ')};
- sel=p;const card=$('#card');card.style.setProperty('--c',PT[p.c].c);
+ const p={poi:1,id:'poi',n:f.properties['name:en']||f.properties.name||'Unnamed place',c:f.layer.id.startsWith('poi-fun')?(BLK.find(k=>BL[k].cl.includes(f.properties.class))||'shop'):f.layer.id.slice(4),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],sub:(f.properties.subclass||f.properties.class||'').replace(/_/g,' ')};
+ sel=p;const card=$('#card');card.style.setProperty('--c',PK(p.c).c);
  const nm=M.filter(m=>!m.flight&&miles(p,m)<.6).sort((a,b)=>miles(p,a)-miles(p,b))[0];
- card.innerHTML=`<div class="top"><span class="av ic" style="--c:${PT[p.c].c}">${ICONS.svg(p.c)}</span><h2><span class="kind">Place · ${esc(p.sub||PT[p.c].n)}</span>${esc(p.n)}</h2><button class="x" id="cx" aria-label="Close">✕</button></div><div class="meta" style="margin-top:10px"><span>${fmtMi(miles(HOME,p))} from home</span><span>From OpenStreetMap</span></div>${nm?`<p style="margin:10px 0 0;font-size:15px;color:var(--mute)">Near your mission <b style="color:var(--ink)">${esc(nm.title)}</b>, ${fmtMi(miles(p,nm))} away.</p>`:''}<div class="act"><button class="pri" id="cw">${dest&&dest.lat===p.lat&&dest.lon===p.lon?'Remove destination':'Set destination'}</button></div>`;
+ card.innerHTML=`<div class="top"><span class="av ic" style="--c:${PK(p.c).c}">${ICONS.svg(icOf(p.c))}</span><h2><span class="kind">Place · ${esc(p.sub||PK(p.c).n)}</span>${esc(p.n)}</h2><button class="x" id="cx" aria-label="Close">✕</button></div><div class="meta" style="margin-top:10px"><span>${fmtMi(miles(HOME,p))} from home</span><span>From OpenStreetMap</span></div>${nm?`<p style="margin:10px 0 0;font-size:15px;color:var(--mute)">Near your mission <b style="color:var(--ink)">${esc(nm.title)}</b>, ${fmtMi(miles(p,nm))} away.</p>`:''}<div class="act"><button class="pri" id="cw">${dest&&dest.lat===p.lat&&dest.lon===p.lon?'Remove destination':'Set destination'}</button></div>`;
  if(tab==='map')card.classList.add('on');syncKeys();place();
  $('#cx').onclick=close;$('#cw').onclick=toggleDest;
 }
@@ -311,7 +323,7 @@ function gmLink(){if(dest.flight)return '';const o=origin(),tm={drive:'driving',
  const u=`https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lon}&destination=${dest.lat},${dest.lon}&travelmode=${tm}`;
  return `<a id="rg" href="${u}" target="_blank" rel="noopener" title="Live directions in Google Maps" aria-label="Open live directions in Google Maps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2z"/></svg>Live</a>`}
 function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');routes={};routeReq++;autoNet();drawTrip();return}
- const name=dest.poi?dest.n:dest.title,ic=dest.poi?dest.c:(dest.icon||'pin');let info='',chips='';
+ const name=dest.poi?dest.n:dest.title,ic=dest.poi?icOf(dest.c):(dest.icon||'pin');let info='',chips='';
  if(dest.flight){const d=miles(AP[dest.flight[0]],AP[dest.flight[1]]);info=`${dest.flight[0]} → ${dest.flight[1]} · ${fmtMi(d)} · ${fmtH(dest.len)} flight`}
  else{if(!routes[mode])mode=defaultMode();const r=routes[mode],o=origin();
   info=r?`${fmtMi(r.mi)} · ${r.est?'about ':''}${fmtMin(r.min)} by ${mName(mode).toLowerCase()}${o.name!=='Home'?' from '+o.name:''}`:'Planning route…';
@@ -369,9 +381,10 @@ addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(id&&id!==s
 function svgImage(svg,size){return new Promise((res,rej)=>{const img=new Image(size,size);img.onload=()=>res(img);img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
 async function addIcons(){
  const S=64;
- for(const k of Object.keys(PT)){
+ for(const k of Object.keys(PT)){if(k==='fun')continue;
   map.addImage('i-'+k,await svgImage(ICONS.svg(k,S),S),{pixelRatio:2});
  }
+ for(const k of BLK)map.addImage('b-'+k,await svgImage(ICONS.svg(BL[k].ic,48),48),{pixelRatio:2});
  map.addImage('i-plane',await svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 24 24">${GLYPH.plane}</svg>`,S),{pixelRatio:2});
 }
 function boot(){
@@ -383,7 +396,9 @@ function boot(){
   await addIcons().catch(console.error);
   map.addSource('zones',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   map.addLayer({id:'zones',type:'circle',source:'zones',paint:{'circle-color':['get','c'],'circle-opacity':.16,'circle-stroke-color':['get','c'],'circle-stroke-width':2,'circle-stroke-opacity':.6,'circle-radius':['interpolate',['exponential',2],['zoom'],10,4,16,240],'circle-pitch-alignment':'map'}},'water-name');
-  for(const [k,v] of Object.entries(PT))map.addLayer({id:'poi-'+k,type:'symbol',source:'omt','source-layer':'poi',minzoom:v.min,filter:POIF[k],layout:{'icon-image':'i-'+k,'icon-size':['interpolate',['linear'],['zoom'],v.min,.75,17,1],'icon-allow-overlap':false,'symbol-sort-key':['get','rank'],
+  map.addLayer({id:'poi-fun',type:'circle',source:'omt','source-layer':'poi',minzoom:11.5,maxzoom:15.6,filter:['!=',BLC,''],layout:{visibility:hiddenP.has('fun')?'none':'visible','circle-sort-key':['get','rank']},paint:{'circle-color':['match',BLC,...BLK.flatMap(k=>[k,BL[k].c]),'#888'],'circle-radius':['interpolate',['linear'],['zoom'],11.5,1.4,13,2.4,15,3.6],'circle-stroke-color':'#ffffff','circle-stroke-width':['interpolate',['linear'],['zoom'],11.5,.4,14,1],'circle-opacity':['interpolate',['linear'],['zoom'],11.5,.6,13,.95]}});
+  map.addLayer({id:'poi-funi',type:'symbol',source:'omt','source-layer':'poi',minzoom:15.6,filter:['all',['!=',BLC,''],['!',['in',['get','class'],['literal',['restaurant','fast_food','cafe','bar','beer','ice_cream','bakery']]]]],layout:{visibility:hiddenP.has('fun')?'none':'visible','icon-image':['concat','b-',BLC],'icon-size':['interpolate',['linear'],['zoom'],15.6,.6,18,.85],'icon-allow-overlap':false,'icon-padding':1,'symbol-sort-key':['get','rank'],'text-field':['step',['zoom'],'',16.5,['coalesce',['get','name:en'],['get','name']]],'text-font':['Noto Sans Regular'],'text-size':10.5,'text-offset':[0,1.3],'text-anchor':'top','text-optional':true,'text-max-width':8},paint:{'text-color':'#4a5166','text-halo-color':'#fff','text-halo-width':1.4}});
+  for(const [k,v] of Object.entries(PT))if(k!=='fun')map.addLayer({id:'poi-'+k,type:'symbol',source:'omt','source-layer':'poi',minzoom:v.min,filter:POIF[k],layout:{'icon-image':'i-'+k,'icon-size':['interpolate',['linear'],['zoom'],v.min,.75,17,1],'icon-allow-overlap':false,'symbol-sort-key':['get','rank'],
    'text-field':['step',['zoom'],'',16,['coalesce',['get','name:en'],['get','name']]],'text-font':['Noto Sans Regular'],'text-size':11,'text-offset':[0,1.4],'text-anchor':'top','text-optional':true},paint:{'text-color':'#5d6577','text-halo-color':'#fff','text-halo-width':1.2,'icon-opacity':.95}});
   map.addSource('flights',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   // other flights: a faint contrail. Selected flight: glowing gradient trail with a moving plane
@@ -400,7 +415,7 @@ function boot(){
   map.addLayer({id:'dest-case',type:'line',source:'dest',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#1e2230','line-opacity':.35,'line-width':9}});
   map.addLayer({id:'dest',type:'line',source:'dest',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ff4f9a','line-width':5}});
   addTransitLayers();if(netOn){netOn=false;setNet(true)}
-  for(const k of Object.keys(PT)){
+  for(const k of [...Object.keys(PT).filter(k=>k!=='fun'),'fun','funi']){
    map.on('click','poi-'+k,e=>{const f=e.features&&e.features[0];if(f)showPlace(f)});
    map.on('mouseenter','poi-'+k,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','poi-'+k,()=>map.getCanvas().style.cursor='');
   }
