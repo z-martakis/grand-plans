@@ -400,3 +400,24 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 @keyframes yGrow{from{transform:scaleY(0)}}@keyframes yGrowX{from{transform:scaleX(0)}}
 @media (max-width:760px){#yir .yhero,#yir .yfacts{grid-template-columns:1fr 1fr}#yir .ygrid{grid-template-columns:1fr}#yir h2{font-size:40px}#yir .yhero b{font-size:36px}}
 @media (prefers-reduced-motion:reduce){#yir .yb i,#yir .yshare i{animation:none}}
+/* phone layout */
+@media (max-width:760px){
+ #app,#app.closed{grid-template-rows:minmax(0,1fr) 42%}
+ #app.closed{grid-template-rows:minmax(0,1fr) 0}
+ #rail{overflow-x:auto;justify-content:flex-start;gap:6px;scrollbar-width:none}#rail::-webkit-scrollbar{display:none}#rail button,#rail hr{flex:none}
+ #card{position:fixed;left:0!important;right:0;top:auto!important;bottom:0!important;width:auto;z-index:8;border-radius:14px 14px 0 0;max-height:52%;overflow:auto;padding:14px 16px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -12px 30px rgba(0,0,0,.45)}
+ #card::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:rgba(255,255,255,.25);margin:-4px auto 10px}
+ #keys{display:flex!important;flex-direction:row;align-items:center;left:8px;right:8px;bottom:8px;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+ #keys::-webkit-scrollbar{display:none}
+ #keys button{flex:none;min-height:36px;padding:0 12px;border-radius:999px;background:rgba(30,34,48,.88);font-size:15px;text-shadow:none;gap:6px}
+ #keys button[disabled],#keys #kWay,#keys #kX,#keys #kView,#keys #kMk{display:none}
+ #keys kbd{display:none}
+ #area{bottom:54px;left:8px;font-size:15px}
+ #route{bottom:52px}
+ #intro h1{font-size:clamp(48px,17vw,96px)}#intro small{font-size:11px;letter-spacing:.2em;padding:0 16px}#intro p{font-size:15px;padding:0 16px}#intro button{right:12px;bottom:12px}
+ #passed b{font-size:40px}
+ #yir{padding:8px;place-items:start center}#yir .yw{padding:18px 16px;gap:16px}#yir .yact{flex-wrap:wrap}#yir .yact button{flex:1}#yir kbd{display:none}
+ #calp{top:auto;bottom:0;left:0;transform:none;width:100%;max-height:85%;border-radius:14px 14px 0 0}
+ #locp{left:8px;right:8px;width:auto;bottom:52px}
+}
+@media (max-width:760px){.maplibregl-ctrl-bottom-right{bottom:44px}#app .maplibregl-ctrl-attrib.maplibregl-compact{margin:0 8px 8px 0}}

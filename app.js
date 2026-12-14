@@ -499,6 +499,7 @@ function boot(){
   meMarker.on('dragstart',()=>meEl.classList.add('drag'));meMarker.on('dragend',()=>{meEl.classList.remove('drag');const p=meMarker.getLngLat();setMe(p.lat,p.lng,'Dropped pin',false)});
   meEl.title='You are here. Drag to move, click for location options';meEl.addEventListener('click',e=>{e.stopPropagation();if(!meEl.classList.contains('drag'))toggleLoc(true)});
   ready=true;$('#load').remove();
+  if(innerWidth<=760)setTimeout(()=>document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'),300); // keep credits folded on phones
   let aT,cT=0;map.on('move',()=>{place();const t=performance.now();if(t-cT>120){cT=t;cluster()}});map.on('moveend',cluster);map.on('moveend',()=>{clearTimeout(aT);aT=setTimeout(areaName,80)});
   map.on('rotate',()=>{meEl.firstChild.style.transform=`rotate(${-map.getBearing()}deg)`});
   render();
