@@ -12,13 +12,16 @@ const GAPI='https://www.googleapis.com/calendar/v3';
 const MODEL='claude-opus-5-5';
 const SDK_URL='https://esm.sh/@anthropic-ai/sdk@1.20.0';
 const TYPES=['date','work','fit','social','travel'];
-const PARSER=5,BUILD='Dec 14 · v5 (your flights only)'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
+const PARSER=6,BUILD='Dec 14 · v6 (flights leave from home)'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
 
 /* ---------- swap in your missions (before app.js reads MM) ---------- */
 const cache=S.get('gp-cal',null);
 const mine=S.get('gp-cal-mode','demo')==='mine'&&cache&&Array.isArray(cache.missions);
-if(mine){const ov=S.get('gp-flt',{});MM.missions=cache.missions.filter(m=>!m.flight||(m.id in ov?!!ov[m.id]:!m.other));Object.assign(MM.airports,cache.airports||{});for(const c of cache.cities||[])MM.cities.push(c)}
-window.CAL={notMine:id=>{const o=S.get('gp-flt',{});o[id]=0;S.set('gp-flt',o);location.reload()},source:mine?'mine':'demo',priv:()=>!!S.get('gp-priv',false),synced:mine?cache.synced:0,stale:mine&&cache.v!==PARSER};
+if(mine){const ov=S.get('gp-flt',{}),rt=S.get('gp-route',{});
+ for(const m of cache.missions){const r=rt[m.id];if(m.flight&&r){m.flight=[r.f.n,r.t.n];if(m.fx)delete m.fx.v;for(const a of [r.f,r.t])(cache.airports||(cache.airports={}))[a.n]=a;m.brief=`Wheels up to ${r.t.city}. Clear security early, the gate closes 15 minutes before departure.`;m.fixed=1}}MM.missions=cache.missions.filter(m=>!m.flight||(m.id in ov?!!ov[m.id]:!m.other));Object.assign(MM.airports,cache.airports||{});for(const c of cache.cities||[])MM.cities.push(c)}
+window.CAL={setRoute:async(id,f,t)=>{await airports();const code=x=>{x=(x||'').trim();return AIR[x.toUpperCase()]&&!NOTAIR.has(x.toUpperCase())?x.toUpperCase():cityAir(x)};const fa=code(f),tb=code(t);
+  if(!fa||!tb)throw new Error('Use airport codes like JFK or TPA');if(fa===tb)throw new Error('From and To are the same');const a=AIR[fa],b=AIR[tb];
+  const rt=S.get('gp-route',{});rt[id]={f:{n:fa,city:a[1],lat:a[2],lon:a[3]},t:{n:tb,city:b[1],lat:b[2],lon:b[3]}};S.set('gp-route',rt);location.reload()},notMine:id=>{const o=S.get('gp-flt',{});o[id]=0;S.set('gp-flt',o);location.reload()},source:mine?'mine':'demo',priv:()=>!!S.get('gp-priv',false),synced:mine?cache.synced:0,stale:mine&&cache.v!==PARSER};
 
 /* ---------- small helpers ---------- */
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
@@ -117,8 +120,9 @@ function flightOf(ev,ctx){
  from=strong.find(c=>c!==to)||null;
  if(strong.length&&!to){to=strong.length>1?strong[1]:strong[0];if(to===from)from=null}
  if(!to)return null;
- // no origin in the event: continue the trip from the last flight's destination, otherwise your home airport
- if(!from)from=ctx.last&&ctx.last.to!==to&&ev.startMs-ctx.last.t<45*864e5?ctx.last.to:ctx.home;
+ // no origin in the event: you leave from your home airport, unless you landed somewhere else in the last 5 days
+ // and nothing on your calendar has put you back home since (ctx.last is cleared by any event near home)
+ if(!from)from=ctx.last&&ctx.last.to!==to&&ev.startMs-ctx.last.t<5*864e5?ctx.last.to:ctx.home;
  if(!from||from===to)return null;
  return [from,to];
 }
@@ -237,6 +241,7 @@ async function sync(progress){
   if(city&&!seenCity.some(x=>miles({lat:x[1],lon:x[2]},{lat:g[0],lon:g[1]})<40)){const row=[city,g[0],g[1]];cities.push(row);seenCity.push(row)}
   const w=write({summary,place,start,len,allDay});
   missions.push({...base,...w,mono:w.type[0].toUpperCase(),place,lat:g[0],lon:g[1]});
+  if(fctx.last&&+start>fctx.last.t&&isFinite(home.lat)&&miles(home,{lat:g[0],lon:g[1]})<60)fctx.last=null; // back home
  }
  const data={v:PARSER,missions,airports:usedAir,cities,synced:Date.now(),skipped,total:evs.length};
  if(S.get('gp-ai-on',false)&&S.get('gp-ai-key',''))try{await aiWrite(data,progress)}catch(e){progress('Claude could not write missions ('+e.message+'). Using the built-in writer.');await sleep(1500)}
