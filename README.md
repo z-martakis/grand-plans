@@ -1,6 +1,6 @@
 # Grand Plans
 
-My calendar, reimagined as an open-world game map. Every event becomes a **mission** pinned at its real location on a live world map. Dinner with Ally becomes "Meet Ally" with a one-line brief, and flights become routes across the globe.
+My calendar, reimagined as an open-world game map. Every event becomes a **mission** pinned at its real location on a live world map. Dinner with a partner becomes "Meet Jordan" with a one-line brief, and flights become routes across the globe.
 
 **Live site:** https://z-martakis.github.io/grand-plans/
 
