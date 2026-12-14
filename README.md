@@ -1,10 +1,10 @@
-# Grand Plans
+# Grand Theft Agenda
 
-**My calendar, reimagined as an open-world game map.** Every event becomes a *mission* pinned where it really happens, on a live map of the real world. Dinner plans become a story mission with a brief, flights become routes across the globe, and the week reads like a game's pause map.
+*Stealing my time back.* **My calendar, reimagined as an open-world game map.** Every event becomes a *mission* pinned where it really happens, on a live map of the real world. Dinner plans become a story mission with a brief, flights become routes across the globe, and the week reads like a game's pause map.
 
 **Live site:** https://z-martakis.github.io/grand-plans/
 
-![Grand Plans](og.png)
+![Grand Theft Agenda](og.png)
 
 ## Try it
 - The public site runs on **demo missions** (made-up names and plans, real places and routes).
