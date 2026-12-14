@@ -16,15 +16,29 @@ const KEYS=Object.keys(TYPES).filter(k=>k!=='all');
 const PT={fun:{n:'Things to do',c:'#9b6bff',min:11.5,ic:'party'},bank:{n:'Banks',c:'#1f8a5b',min:14},food:{n:'Food',c:'#e0533d',min:15},car:{n:'Car dealers',c:'#2f6fd6',min:13},golf:{n:'Golf',c:'#3c9a3f',min:10}};
 // everything else to do in the city: small coloured blips, icons when zoomed in (OpenMapTiles poi classes)
 const BL={
- night:{n:'Nightlife',c:'#ff4f9a',ic:'champagne',cl:['bar','beer','nightclub','alcohol_shop','pub']},
+ night:{n:'Nightlife',c:'#ff4f9a',ic:'champagne',cl:['bar','beer','nightclub','alcohol_shop','pub','biergarten','wine']},
  cafe:{n:'Cafés',c:'#b9773f',ic:'coffee',cl:['cafe','bakery','ice_cream']},
  eat:{n:'Food',c:'#e0533d',ic:'food',cl:['restaurant','fast_food']},
- shop:{n:'Shopping',c:'#9b6bff',ic:'bag',cl:['shop','clothing_store','grocery','jewelry','gift','books','florist','furniture','mobile_phone','toys','shoes','art','music','hardware','department_store','mall','cosmetics','perfumery','convenience']},
- see:{n:'Sights & culture',c:'#e8a317',ic:'castle',cl:['museum','art_gallery','theatre','cinema','attraction','castle','monument','aquarium','zoo','arts_centre','entertainment','memorial','viewpoint']},
+ shop:{n:'Shopping',c:'#9b6bff',ic:'bag',cl:['shop','clothing_store','grocery','jewelry','gift','books','florist','furniture','mobile_phone','toys','shoes','art','music','hardware','department_store','mall','cosmetics','perfumery','convenience','pharmacy','chemist','pet','electronics','computer','supermarket','deli','garden_centre','boutique','beauty','optician']},
+ see:{n:'Sights & culture',c:'#e8a317',ic:'castle',cl:['museum','art_gallery','theatre','cinema','attraction','castle','monument','aquarium','zoo','arts_centre','entertainment','memorial','viewpoint','theme_park','library','comedy_club']},
  fit:{n:'Fitness & sports',c:'#f07f2a',ic:'dumbbell',cl:['fitness','fitness_centre','sports','sports_centre','stadium','swimming','ice_rink','pitch']},
  green:{n:'Parks',c:'#2bb673',ic:'park',cl:['park','garden','playground','dog_park','nature_reserve']},
  stay:{n:'Hotels',c:'#2fa8c9',ic:'heart',cl:['lodging','hotel']}};
 const BLK=Object.keys(BL),BLC=['match',['get','class']];for(const k of BLK)BLC.push(BL[k].cl,k);BLC.push('');
+// one icon per kind of place (OpenStreetMap subclass first, then class); names catch comedy clubs and karaoke
+const PIC=[['popcorn',['cinema']],['masks',['theatre']],['mic',['comedy_club','karaoke_box']],['disco',['nightclub']],['beer',['bar','pub','biergarten','beer']],
+ ['wine',['alcohol_shop','wine']],['coffee',['cafe','coffee']],['croissant',['bakery','pastry']],['icecream',['ice_cream']],['burger',['fast_food']],['dinner',['restaurant','food_court']],
+ ['museum',['museum']],['palette',['art_gallery','arts_centre','art']],['monument',['monument','memorial']],['camera',['attraction','viewpoint']],['castle',['castle']],['ticket',['theme_park','entertainment']],
+ ['paw',['zoo','aquarium','dog_park','pet','veterinary']],['shirt',['clothes','clothing_store','boutique','fashion']],['shoe',['shoes']],['diamond',['jewelry']],['book',['books','library']],
+ ['flower',['florist','garden_centre']],['basket',['grocery','supermarket','convenience','greengrocer','deli']],['phone',['mobile_phone','electronics','computer']],['gift',['gift','toys']],
+ ['bed',['lodging','hotel','hostel','motel','guest_house']],['swim',['swimming','swimming_pool','water_park']],['note',['music','musical_instrument']],['pill',['pharmacy','chemist']],
+ ['dumbbell',['fitness','fitness_centre','gym']],['skate',['ice_rink']],['basketball',['stadium','sports_centre','pitch','sports']],['park',['park','garden','playground','nature_reserve']]];
+const PICM=f=>{const e=['match',['get',f]];for(const [ic,v] of PIC)e.push(v,ic);return e};
+const NAMEIC=['downcase',['coalesce',['get','name:en'],['get','name'],'']];
+const PICX=['case',['>=',['index-of','comedy',NAMEIC],0],'mic',['>=',['index-of','karaoke',NAMEIC],0],'mic',['>=',['index-of','jazz',NAMEIC],0],'note',
+ [...PICM('subclass'),[...PICM('class'),'bag']]];
+function placeIcon(pr){const nm=String(pr['name:en']||pr.name||'').toLowerCase();if(/comedy|karaoke/.test(nm))return 'mic';if(/jazz/.test(nm))return 'note';
+ for(const f of ['subclass','class'])for(const [ic,v] of PIC)if(v.includes(pr[f]))return ic;return 'bag'}
 const icOf=k=>BL[k]?BL[k].ic:k,PK=k=>PT[k]||BL[k];
 const POIF={bank:['==',['get','class'],'bank'],food:['in',['get','class'],['literal',['restaurant','fast_food','cafe','bar','beer','ice_cream','bakery']]],car:['==',['get','subclass'],'car'],golf:['any',['==',['get','class'],'golf'],['==',['get','subclass'],'golf_course']]};
 const GLYPH={
@@ -254,10 +268,10 @@ function select(m,fly){
  try{history.replaceState(null,'','#'+m.id)}catch(e){}
 }
 function showPlace(f){
- const p={poi:1,id:'poi',n:f.properties['name:en']||f.properties.name||'Unnamed place',c:f.layer.id.startsWith('poi-fun')?(BLK.find(k=>BL[k].cl.includes(f.properties.class))||'shop'):f.layer.id.slice(4),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],sub:(f.properties.subclass||f.properties.class||'').replace(/_/g,' ')};
+ const p={poi:1,id:'poi',n:f.properties['name:en']||f.properties.name||'Unnamed place',c:f.layer.id.startsWith('poi-fun')?(BLK.find(k=>BL[k].cl.includes(f.properties.class))||'shop'):f.layer.id.slice(4),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],sub:(f.properties.subclass||f.properties.class||'').replace(/_/g,' '),ic:placeIcon(f.properties)};
  sel=p;const card=$('#card');card.style.setProperty('--c',PK(p.c).c);
  const nm=M.filter(m=>!m.flight&&miles(p,m)<.6).sort((a,b)=>miles(p,a)-miles(p,b))[0];
- card.innerHTML=`<div class="top"><span class="av ic" style="--c:${PK(p.c).c}">${ICONS.svg(icOf(p.c))}</span><h2><span class="kind">Place · ${esc(p.sub||PK(p.c).n)}</span>${esc(p.n)}</h2><button class="x" id="cx" aria-label="Close">✕</button></div><div class="meta" style="margin-top:10px"><span>${fmtMi(miles(HOME,p))} from home</span><span>From OpenStreetMap</span></div>${nm?`<p style="margin:10px 0 0;font-size:15px;color:var(--mute)">Near your mission <b style="color:var(--ink)">${esc(nm.title)}</b>, ${fmtMi(miles(p,nm))} away.</p>`:''}<div class="act"><button class="pri" id="cw">${dest&&dest.lat===p.lat&&dest.lon===p.lon?'Remove destination':'Set destination'}</button></div>`;
+ card.innerHTML=`<div class="top"><span class="av ic" style="--c:${PK(p.c).c}">${ICONS.svg(p.ic||icOf(p.c))}</span><h2><span class="kind">Place · ${esc(p.sub||PK(p.c).n)}</span>${esc(p.n)}</h2><button class="x" id="cx" aria-label="Close">✕</button></div><div class="meta" style="margin-top:10px"><span>${fmtMi(miles(HOME,p))} from home</span><span>From OpenStreetMap</span></div>${nm?`<p style="margin:10px 0 0;font-size:15px;color:var(--mute)">Near your mission <b style="color:var(--ink)">${esc(nm.title)}</b>, ${fmtMi(miles(p,nm))} away.</p>`:''}<div class="act"><button class="pri" id="cw">${dest&&dest.lat===p.lat&&dest.lon===p.lon?'Remove destination':'Set destination'}</button></div>`;
  if(tab==='map')card.classList.add('on');syncKeys();place();
  $('#cx').onclick=close;$('#cw').onclick=toggleDest;
 }
@@ -323,7 +337,7 @@ function gmLink(){if(dest.flight)return '';const o=origin(),tm={drive:'driving',
  const u=`https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lon}&destination=${dest.lat},${dest.lon}&travelmode=${tm}`;
  return `<a id="rg" href="${u}" target="_blank" rel="noopener" title="Live directions in Google Maps" aria-label="Open live directions in Google Maps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2z"/></svg>Live</a>`}
 function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');routes={};routeReq++;autoNet();drawTrip();return}
- const name=dest.poi?dest.n:dest.title,ic=dest.poi?icOf(dest.c):(dest.icon||'pin');let info='',chips='';
+ const name=dest.poi?dest.n:dest.title,ic=dest.poi?(dest.ic||icOf(dest.c)):(dest.icon||'pin');let info='',chips='';
  if(dest.flight){const d=miles(AP[dest.flight[0]],AP[dest.flight[1]]);info=`${dest.flight[0]} → ${dest.flight[1]} · ${fmtMi(d)} · ${fmtH(dest.len)} flight`}
  else{if(!routes[mode])mode=defaultMode();const r=routes[mode],o=origin();
   info=r?`${fmtMi(r.mi)} · ${r.est?'about ':''}${fmtMin(r.min)} by ${mName(mode).toLowerCase()}${o.name!=='Home'?' from '+o.name:''}`:'Planning route…';
@@ -384,7 +398,7 @@ async function addIcons(){
  for(const k of Object.keys(PT)){if(k==='fun')continue;
   map.addImage('i-'+k,await svgImage(ICONS.svg(k,S),S),{pixelRatio:2});
  }
- for(const k of BLK)map.addImage('b-'+k,await svgImage(ICONS.svg(BL[k].ic,48),48),{pixelRatio:2});
+ for(const k of new Set([...PIC.map(p=>p[0]),'bag']))map.addImage('p-'+k,await svgImage(ICONS.svg(k,48),48),{pixelRatio:2});
  map.addImage('i-plane',await svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 24 24">${GLYPH.plane}</svg>`,S),{pixelRatio:2});
 }
 function boot(){
@@ -397,8 +411,8 @@ function boot(){
   map.addSource('zones',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   map.addLayer({id:'zones',type:'circle',source:'zones',paint:{'circle-color':['get','c'],'circle-opacity':.16,'circle-stroke-color':['get','c'],'circle-stroke-width':2,'circle-stroke-opacity':.6,'circle-radius':['interpolate',['exponential',2],['zoom'],10,4,16,240],'circle-pitch-alignment':'map'}},'water-name');
   map.addLayer({id:'poi-fun',type:'circle',source:'omt','source-layer':'poi',minzoom:11.5,maxzoom:15.6,filter:['!=',BLC,''],layout:{visibility:hiddenP.has('fun')?'none':'visible','circle-sort-key':['get','rank']},paint:{'circle-color':['match',BLC,...BLK.flatMap(k=>[k,BL[k].c]),'#888'],'circle-radius':['interpolate',['linear'],['zoom'],11.5,1.4,13,2.4,15,3.6],'circle-stroke-color':'#ffffff','circle-stroke-width':['interpolate',['linear'],['zoom'],11.5,.4,14,1],'circle-opacity':['interpolate',['linear'],['zoom'],11.5,.6,13,.95]}});
-  map.addLayer({id:'poi-funi',type:'symbol',source:'omt','source-layer':'poi',minzoom:15.6,filter:['all',['!=',BLC,''],['!',['in',['get','class'],['literal',['restaurant','fast_food','cafe','bar','beer','ice_cream','bakery']]]]],layout:{visibility:hiddenP.has('fun')?'none':'visible','icon-image':['concat','b-',BLC],'icon-size':['interpolate',['linear'],['zoom'],15.6,.6,18,.85],'icon-allow-overlap':false,'icon-padding':1,'symbol-sort-key':['get','rank'],'text-field':['step',['zoom'],'',16.5,['coalesce',['get','name:en'],['get','name']]],'text-font':['Noto Sans Regular'],'text-size':10.5,'text-offset':[0,1.3],'text-anchor':'top','text-optional':true,'text-max-width':8},paint:{'text-color':'#4a5166','text-halo-color':'#fff','text-halo-width':1.4}});
-  for(const [k,v] of Object.entries(PT))if(k!=='fun')map.addLayer({id:'poi-'+k,type:'symbol',source:'omt','source-layer':'poi',minzoom:v.min,filter:POIF[k],layout:{'icon-image':'i-'+k,'icon-size':['interpolate',['linear'],['zoom'],v.min,.75,17,1],'icon-allow-overlap':false,'symbol-sort-key':['get','rank'],
+  map.addLayer({id:'poi-funi',type:'symbol',source:'omt','source-layer':'poi',minzoom:15.6,filter:['all',['!=',BLC,''],['!',['in',['get','class'],['literal',['restaurant','fast_food','cafe','bar','beer','ice_cream','bakery']]]]],layout:{visibility:hiddenP.has('fun')?'none':'visible','icon-image':['concat','p-',PICX],'icon-size':['interpolate',['linear'],['zoom'],15.6,.6,18,.85],'icon-allow-overlap':false,'icon-padding':1,'symbol-sort-key':['get','rank'],'text-field':['step',['zoom'],'',16.5,['coalesce',['get','name:en'],['get','name']]],'text-font':['Noto Sans Regular'],'text-size':10.5,'text-offset':[0,1.3],'text-anchor':'top','text-optional':true,'text-max-width':8},paint:{'text-color':'#4a5166','text-halo-color':'#fff','text-halo-width':1.4}});
+  for(const [k,v] of Object.entries(PT))if(k!=='fun')map.addLayer({id:'poi-'+k,type:'symbol',source:'omt','source-layer':'poi',minzoom:v.min,filter:POIF[k],layout:{'icon-image':k==='food'?['concat','p-',PICX]:'i-'+k,'icon-size':['interpolate',['linear'],['zoom'],v.min,.75,17,1],'icon-allow-overlap':false,'symbol-sort-key':['get','rank'],
    'text-field':['step',['zoom'],'',16,['coalesce',['get','name:en'],['get','name']]],'text-font':['Noto Sans Regular'],'text-size':11,'text-offset':[0,1.4],'text-anchor':'top','text-optional':true},paint:{'text-color':'#5d6577','text-halo-color':'#fff','text-halo-width':1.2,'icon-opacity':.95}});
   map.addSource('flights',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   // other flights: a faint contrail. Selected flight: glowing gradient trail with a moving plane
