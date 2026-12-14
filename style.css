@@ -357,3 +357,5 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #calp .ca input{width:70px;min-height:34px;border-radius:6px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:#fff;padding:0 8px;font:600 14px Barlow,sans-serif;text-transform:uppercase}
 #note .stale{color:var(--new);font-style:normal}
 #calp .cv{font-size:11px;opacity:.6;text-align:right}
+#calp .cf input{min-height:38px;border-radius:6px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:#fff;padding:0 10px;font:14px Barlow,sans-serif}
+#card .meta .ver{font-style:normal;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#4ade80;margin-left:4px}

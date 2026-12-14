@@ -12,7 +12,7 @@ const GAPI='https://www.googleapis.com/calendar/v3';
 const MODEL='claude-opus-5-5';
 const SDK_URL='https://esm.sh/@anthropic-ai/sdk@1.20.0';
 const TYPES=['date','work','fit','social','travel'];
-const PARSER=2,BUILD='Dec 14 · flights v2'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
+const PARSER=3,BUILD='Dec 14 · flights v3 (flight numbers)'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
 
 /* ---------- swap in your missions (before app.js reads MM) ---------- */
 const cache=S.get('gp-cal',null);
@@ -122,6 +122,24 @@ function flightOf(ev,ctx){
  return [from,to];
 }
 
+/* ---------- flight numbers (AeroDataBox on RapidAPI, your own key, called only when you sync) ---------- */
+const fnCache=S.get('gp-fn',{});let lastFn=0;
+function flightNo(summary){const m=summary.match(/\(([A-Z0-9]{2})\s?(\d{1,4})\)/)||(/\bflight\b|✈|\b(airlines?|airways)\b/i.test(summary)&&summary.match(/\b([A-Z][A-Z0-9]|[0-9][A-Z])\s?(\d{1,4})\b/));
+ return m?m[1].toUpperCase()+m[2]:null}
+async function lookupFlight(no,date){const key=S.get('gp-fn-key','');if(!key)return null;const ck=no+'|'+date;
+ if(ck in fnCache&&(fnCache[ck]||fnCache[ck+'#t']>Date.now()-864e5))return fnCache[ck]||null;
+ const w=1100-(Date.now()-lastFn);if(w>0)await sleep(w);lastFn=Date.now();
+ let hit=null;
+ try{const r=await fetch(`https://aerodatabox.p.rapidapi.com/flights/number/${encodeURIComponent(no)}/${date}?withAircraftImage=false&withLocation=false&dateLocalRole=Departure`,{headers:{'x-rapidapi-key':key,'x-rapidapi-host':'aerodatabox.p.rapidapi.com'}});
+  if(r.status===401||r.status===403)throw new Error('the flight lookup key was refused');
+  if(r.status===429)throw new Error('the flight lookup limit was reached for now');
+  if(r.ok&&r.status!==204){const arr=await r.json();const f=(Array.isArray(arr)?arr:[]).find(x=>x.departure?.airport?.iata&&x.arrival?.airport?.iata);
+   if(f){const t=(e,k)=>e?.[k]?.utc||e?.[k+'Utc']||null,ap=a=>({iata:a.iata,city:a.municipalityName||a.shortName||a.name,lat:a.location?.lat,lon:a.location?.lon});
+    hit={from:ap(f.departure.airport),to:ap(f.arrival.airport),dep:t(f.departure,'scheduledTime')||t(f.departure,'revisedTime'),arr:t(f.arrival,'scheduledTime')||t(f.arrival,'revisedTime'),
+     airline:f.airline?.name||'',ac:f.aircraft?.model||'',term:f.departure.terminal||'',gate:f.departure.gate||'',status:f.status&&f.status!=='Unknown'?f.status:'',mi:f.greatCircleDistance?.mile||0}}}
+ }catch(e){if(/key|limit/.test(e.message))throw e}
+ fnCache[ck]=hit;if(!hit)fnCache[ck+'#t']=Date.now();S.set('gp-fn',fnCache);return hit}
+
 /* ---------- geocoding (HERE first, then OpenStreetMap), cached in this browser ---------- */
 const geoCache=S.get('gp-geo',{});let lastNom=0;
 const isVirtual=s=>/https?:\/\/|zoom\.us|meet\.google|teams\.microsoft|webex|\b(virtual|online|remote|phone|tbd|tba)\b/i.test(s);
@@ -179,10 +197,18 @@ async function sync(progress){
   const end=allDay?new Date(e.end.date+'T00:00'):new Date(e.end.dateTime);
   const len=Math.max(.25,(end-start)/3600e3),summary=(e.summary||'Busy').trim();
   const base={id:'g'+hash(c.id+'|'+e.id),at:localAt(start),len:+len.toFixed(2),orig:summary,link:e.htmlLink||''};
-  const fl=flightOf({...e,summary,startMs:+start},fctx);if(fl)fctx.last={to:fl[1],t:+end};
+  let fl=flightOf({...e,summary,startMs:+start},fctx),fx=null;const no=flightNo(summary);
+  if(no&&S.get('gp-fn-key','')){progress(`Looking up flight ${no}…`);
+   try{const x=await lookupFlight(no,localAt(start).slice(0,10));
+    if(x&&x.from.iata&&x.to.iata){for(const a of [x.from,x.to])if(!AIR[a.iata]&&isFinite(a.lat))AIR[a.iata]=[a.city,a.city,a.lat,a.lon,2];
+     if(AIR[x.from.iata]&&AIR[x.to.iata]){fl=[x.from.iata,x.to.iata];fx={no,air:x.airline,ac:x.ac,term:x.term,gate:x.gate,st:x.status,v:1};
+      if(x.dep&&x.arr){const d=new Date(x.dep.replace(' ','T')),a=new Date(x.arr.replace(' ','T'));if(a>d){base.at=localAt(d);base.len=+((a-d)/3600e3).toFixed(2)}}}}}
+   catch(er){progress('Flight lookup: '+er.message+'. Using the calendar text.');await sleep(1200)}}
+  else if(no)fx={no};
+  if(fl)fctx.last={to:fl[1],t:+end};
   if(fl){for(const k of fl){const v=AIR[k];usedAir[k]={n:k,city:v[1],lat:v[2],lon:v[3]}}
    const w=write({summary,place:AIR[fl[1]][1],start,len,allDay});
-   missions.push({...base,flight:fl,type:'travel',icon:'plane',main:1,mono:'✈',title:w.type==='travel'?w.title:'Wheels Up',brief:`Wheels up to ${AIR[fl[1]][1]}. Clear security early, the gate closes 15 minutes before departure.`});continue}
+   missions.push({...base,flight:fl,...(fx?{fx}:{}),type:'travel',icon:'plane',main:1,mono:'✈',title:w.type==='travel'?w.title:'Wheels Up',brief:`Wheels up to ${AIR[fl[1]][1]}. Clear security early, the gate closes 15 minutes before departure.`});continue}
   const loc=(e.location||'').trim();
   if(!loc||isVirtual(loc)){skipped++;continue}
   progress(`Finding places… ${n} of ${evs.length}`);
@@ -256,6 +282,8 @@ function ui(){
    <div class="ck" ${ai?'':'hidden'}><input id="calKey" type="password" placeholder="${hasKey?'API key saved in this browser':'Anthropic API key'}" autocomplete="off" aria-label="Anthropic API key">
    <p class="cm">Your key stays in this browser. Event titles, places and times are sent to Anthropic to write missions; Claude is told never to use anyone's name.</p>
    ${c?'<button id="calAi">Rewrite my missions with Claude</button>':''}</div></fieldset>
+  <fieldset class="cf"><legend>Flight lookup</legend><input id="calFn" type="password" autocomplete="off" placeholder="${S.get('gp-fn-key','')?'Key saved in this browser':'RapidAPI key for AeroDataBox (optional)'}" aria-label="AeroDataBox RapidAPI key">
+   <p class="cm">Finds the real airports and times from the flight number (like DL 2870) when you sync. The key stays in this browser; only flight numbers and dates are sent.</p></fieldset>
   <label class="ca">Home airport <input id="calAir" maxlength="3" autocomplete="off" value="${esc(S.get('gp-home-air',''))}" placeholder="Auto" aria-label="Home airport code"></label>
   <label class="cp"><input type="checkbox" id="calPriv" ${CAL.priv()?'checked':''}> Recording mode: hide real event names and links</label>
   ${c?'<button class="dz" id="calClear">Disconnect and clear my events</button>':''}
@@ -270,10 +298,11 @@ function ui(){
   p.querySelectorAll('input[name=cwr]').forEach(i=>i.onchange=()=>{S.set('gp-ai-on',i.value==='1');p.querySelector('.ck').hidden=i.value!=='1'});
   const k=p.querySelector('#calKey');k.onchange=()=>{const v=k.value.trim();if(v){S.set('gp-ai-key',v);k.value='';k.placeholder='API key saved in this browser';st('Key saved in this browser.')}};
   p.querySelector('#calAi')&&(p.querySelector('#calAi').onclick=async e=>{e.target.disabled=true;const d=S.get('gp-cal',null);try{if(k.value.trim())k.onchange();await aiWrite(d,st);S.set('gp-cal',d);st('Done. Reloading your map…');setTimeout(()=>location.reload(),600)}catch(er){st('Claude could not write missions: '+er.message);e.target.disabled=false}});
+  p.querySelector('#calFn').onchange=e=>{const v=e.target.value.trim();if(v){S.set('gp-fn-key',v);e.target.value='';e.target.placeholder='Key saved in this browser';for(const k in fnCache)if(!fnCache[k])delete fnCache[k];S.set('gp-fn',fnCache);st('Flight key saved. Click Sync now to look up your flights.')}};
   p.querySelector('#calAir').onchange=e=>{const v=e.target.value.trim().toUpperCase();e.target.value=v;S.set('gp-home-air',v);st(v?`Flights with no origin will start at ${v}. Sync now to apply.`:'Home airport set to automatic. Sync now to apply.')};
   p.querySelector('#calPriv').onchange=e=>{S.set('gp-priv',e.target.checked);st(e.target.checked?'Real event names are hidden.':'Real event names are shown.')};
   p.querySelector('#calClear')&&(p.querySelector('#calClear').onclick=()=>{if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});
-   for(const x of ['gp-cal','gp-cal-list','gp-cals','gp-geo','gp-ai','gp-consented'])S.del(x);S.set('gp-cal-mode','demo');location.reload()});
+   for(const x of ['gp-cal','gp-cal-list','gp-cals','gp-geo','gp-ai','gp-consented','gp-fn'])S.del(x);S.set('gp-cal-mode','demo');location.reload()});
  };
  function toggle(on){on=on??!p.classList.contains('on');p.classList.toggle('on',on);if(on){draw();setTimeout(()=>p.querySelector('.cs [aria-checked=true]')?.focus(),30)}}
  CAL.toggle=toggle;
