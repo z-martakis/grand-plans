@@ -12,12 +12,13 @@ const GAPI='https://www.googleapis.com/calendar/v3';
 const MODEL='claude-opus-5-5';
 const SDK_URL='https://esm.sh/@anthropic-ai/sdk@1.20.0';
 const TYPES=['date','work','fit','social','travel'];
+const PARSER=2,BUILD='Dec 14 · flights v2'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
 
 /* ---------- swap in your missions (before app.js reads MM) ---------- */
 const cache=S.get('gp-cal',null);
 const mine=S.get('gp-cal-mode','demo')==='mine'&&cache&&Array.isArray(cache.missions);
 if(mine){MM.missions=cache.missions;Object.assign(MM.airports,cache.airports||{});for(const c of cache.cities||[])MM.cities.push(c)}
-window.CAL={source:mine?'mine':'demo',priv:()=>!!S.get('gp-priv',false),synced:mine?cache.synced:0};
+window.CAL={source:mine?'mine':'demo',priv:()=>!!S.get('gp-priv',false),synced:mine?cache.synced:0,stale:mine&&cache.v!==PARSER};
 
 /* ---------- small helpers ---------- */
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
@@ -192,7 +193,7 @@ async function sync(progress){
   const w=write({summary,place,start,len,allDay});
   missions.push({...base,...w,mono:w.type[0].toUpperCase(),place,lat:g[0],lon:g[1]});
  }
- const data={missions,airports:usedAir,cities,synced:Date.now(),skipped,total:evs.length};
+ const data={v:PARSER,missions,airports:usedAir,cities,synced:Date.now(),skipped,total:evs.length};
  if(S.get('gp-ai-on',false)&&S.get('gp-ai-key',''))try{await aiWrite(data,progress)}catch(e){progress('Claude could not write missions ('+e.message+'). Using the built-in writer.');await sleep(1500)}
  S.set('gp-cal',data);S.set('gp-cal-mode','mine');return data;
 }
@@ -236,7 +237,7 @@ async function aiWrite(data,progress){
 function ui(){
  const note=document.getElementById('note');if(!note)return;
  const set=()=>{note.innerHTML=CAL.source==='mine'
-  ?`<span><b>Your Google Calendar</b> · synced ${ago(CAL.synced)}</span><button id="calGo" type="button">Calendar</button>`
+  ?`<span><b>Your Google Calendar</b> · synced ${ago(CAL.synced)}${CAL.stale?'<br><em class="stale">Flights and places read better now. Sync to update.</em>':''}</span><button id="calGo" type="button">Calendar</button>`
   :`<span><b>Demo missions.</b> Names are made up.</span><button id="calGo" type="button">Use my calendar</button>`;
   note.querySelector('#calGo').onclick=()=>toggle(true)};
  set();
@@ -258,7 +259,7 @@ function ui(){
   <label class="ca">Home airport <input id="calAir" maxlength="3" autocomplete="off" value="${esc(S.get('gp-home-air',''))}" placeholder="Auto" aria-label="Home airport code"></label>
   <label class="cp"><input type="checkbox" id="calPriv" ${CAL.priv()?'checked':''}> Recording mode: hide real event names and links</label>
   ${c?'<button class="dz" id="calClear">Disconnect and clear my events</button>':''}
-  <p class="cm cst" aria-live="polite"></p>`;
+  <p class="cm cst" aria-live="polite">${CAL.stale?'Grand Plans reads flights better now. Click Sync now to update your missions.':''}</p><p class="cm cv">Build ${BUILD}</p>`;
   const st=t=>{p.querySelector('.cst').textContent=t||''};
   p.querySelector('#calX').onclick=()=>toggle(false);
   p.querySelector('#calDemo').onclick=()=>{if(CAL.source==='demo')return;S.set('gp-cal-mode','demo');location.reload()};
@@ -276,6 +277,7 @@ function ui(){
  };
  function toggle(on){on=on??!p.classList.contains('on');p.classList.toggle('on',on);if(on){draw();setTimeout(()=>p.querySelector('.cs [aria-checked=true]')?.focus(),30)}}
  CAL.toggle=toggle;
+ if(CAL.stale)setTimeout(()=>{if(!document.getElementById('intro'))toggle(true);else{const w=setInterval(()=>{if(!document.getElementById('intro')){clearInterval(w);toggle(true)}},500)}},800);
  document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select'))return;if(e.key==='Escape'&&p.classList.contains('on')){toggle(false);e.stopImmediatePropagation()}else if((e.key==='c'||e.key==='C')&&!e.metaKey&&!e.ctrlKey)toggle()},true);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ui);else ui();
