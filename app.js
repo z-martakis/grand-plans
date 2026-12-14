@@ -734,13 +734,22 @@ function wrapX(S,y){ // extra Wrapped facts: rhythm, biggest week, firsts and la
  const wk={};for(const m of L){const d=new Date(m.start);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));const k=+d;wk[k]=(wk[k]||0)+1}
  const bw=Object.entries(wk).sort((a,b)=>b[1]-a[1])[0],bwd=bw?new Date(+bw[0]):null;
  const now=new Date(),next=ALL.filter(m=>m.start>now&&(!y||m.start.getFullYear()>=y)),nx=next.find(m=>m.main)||next[0];
- let fmap='';const fl=S.fl.slice(0,40);if(fl.length){const pts=fl.flatMap(m=>[AP[m.flight[0]],AP[m.flight[1]]]);
-  let x0=Math.min(...pts.map(p=>p.lon)),x1=Math.max(...pts.map(p=>p.lon)),y0=Math.min(...pts.map(p=>p.lat)),y1=Math.max(...pts.map(p=>p.lat));const pad=Math.max(4,(x1-x0)*.12,(y1-y0)*.12);x0-=pad;x1+=pad;y0-=pad;y1+=pad;
+ let fmap='';const fl=S.fl;if(fl.length){
+  const rt={};for(const m of fl){const [f,t]=m.flight,k=f<t?f+'|'+t:t+'|'+f;(rt[k]||(rt[k]={a:AP[f<t?f:t],b:AP[f<t?t:f],ca:f<t?f:t,cb:f<t?t:f,n:0})).n++}
+  const R=Object.values(rt),pts=R.flatMap(r=>[r.a,r.b]);
+  let x0=Math.min(...pts.map(p=>p.lon)),x1=Math.max(...pts.map(p=>p.lon)),y0=Math.min(...pts.map(p=>p.lat)),y1=Math.max(...pts.map(p=>p.lat));const pad=Math.max(3,(x1-x0)*.08,(y1-y0)*.08);x0-=pad;x1+=pad;y0-=pad;y1+=pad;
   const W=460,H=280,k=Math.min(W/(x1-x0),H/((y1-y0)*1.25)),ox=(W-(x1-x0)*k)/2,oy=(H-(y1-y0)*1.25*k)/2,X=p=>ox+(p.lon-x0)*k,Y=p=>oy+(y1-p.lat)*1.25*k;
-  const seen={};const arcs=fl.map((m,i)=>{const a=AP[m.flight[0]],b=AP[m.flight[1]],ax=X(a),ay=Y(a),bx=X(b),by=Y(b),mx=(ax+bx)/2+(ay-by)*.22,my=(ay+by)/2+(bx-ax)*.22;seen[m.flight[0]]=a;seen[m.flight[1]]=b;
-   return `<path d="M${ax.toFixed(1)} ${ay.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}" pathLength="1" style="--i:${i}"/>`}).join('');
-  const dots=Object.entries(seen).map(([c,p])=>`<g transform="translate(${X(p).toFixed(1)} ${Y(p).toFixed(1)})"><circle r="5"/><text y="-10">${esc(c)}</text></g>`).join('');
-  fmap=`<svg class="wfly" viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of your ${fl.length} flights">${arcs}${dots}</svg>`}
+  const step=Math.min(.18,2.2/R.length),seen={};
+  const arcs=R.map((r,i)=>{const ax=X(r.a),ay=Y(r.a),bx=X(r.b),by=Y(r.b),mx=(ax+bx)/2+(ay-by)*.2,my=(ay+by)/2+(bx-ax)*.2;seen[r.ca]=r.a;seen[r.cb]=r.b;
+   return `<path d="M${ax.toFixed(1)} ${ay.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}" pathLength="1" style="--d:${(.3+i*step).toFixed(2)}s;stroke-width:${Math.min(5,1.6+r.n*.5).toFixed(1)}"/>`}).join('');
+  // labels: try above, below, right, left of each airport; skip a label only if every spot is taken
+  const boxes=[],hit=(b)=>boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
+  const ap=Object.entries(seen).map(([c,p])=>[c,X(p),Y(p)]).sort((a,b)=>(fl.filter(m=>m.flight.includes(b[0])).length)-(fl.filter(m=>m.flight.includes(a[0])).length));
+  for(const [,x,y] of ap)boxes.push([x-6,y-6,x+6,y+6]);
+  const dots=ap.map(([c,x,y])=>{const w=c.length*8.5+4,h=14,spots=[[0,-11,'middle'],[0,22,'middle'],[9,5,'start'],[-9,5,'end']];let lab='';
+   for(const [dx,dy,al] of spots){const lx=al==='middle'?x+dx-w/2:al==='start'?x+dx:x+dx-w,ly=y+dy-12,bx=[lx,ly,lx+w,ly+h];if(!hit(bx)){boxes.push(bx);lab=`<text x="${dx}" y="${dy}" text-anchor="${al}">${esc(c)}</text>`;break}}
+   return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="5"/>${lab}</g>`}).join('');
+  fmap=`<svg class="wfly" viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of your ${fl.length} flights on ${R.length} routes">${arcs}${dots}</svg>`}
  return {wd,DAYS,top,clock,bw,bwd,next,nx,fmap,first:L[0],last:L[L.length-1]}}
 function wrapped(y){const S=yirStats(y);if(!S.L.length)return;const lab=y?String(y):'My years';
  const P=S.top?PERSONA[S.top[0]]:null,c0=S.top?TYPES[S.top[0]].c:'#ff4f9a',X=wrapX(S,y),wmx=Math.max(1,...X.wd),dS=d=>d.toLocaleDateString([],{month:'short',day:'numeric'});
@@ -748,7 +757,7 @@ function wrapped(y){const S=yirStats(y);if(!S.L.length)return;const lab=y?String
   {c:'#ff4f9a',h:`<small>${lab}</small><h2>Your year<br>in missions</h2><p>Let's look back at everything you planned.</p>`},
   {c:'#a48bff',h:`<small>You took on</small><b class="huge" data-n="${S.L.length}">0</b><h2>missions</h2><p>${S.story} story missions. ${S.done} complete so far.</p>`},
   ...(S.fl.length?[{c:'#4aa8ff',h:`<small>You flew</small><b class="huge" data-n="${Math.round(S.air)}">0</b><h2>miles</h2><p>${S.fl.length} flight${S.fl.length===1?'':'s'}. That's ${(S.air/24901).toFixed(S.air>24901?1:2)} times around the Earth.</p>`}]:[]),
-  ...(X.fmap?[{c:'#4aa8ff',h:`<small>Your year in the air</small>${X.fmap}<p>${S.fl.length} flight${S.fl.length===1?'':'s'}, every route replayed.</p>`}]:[]),
+  ...(X.fmap?[{c:'#4aa8ff',h:`<small>Your year in the air</small>${X.fmap}<p>${S.fl.length} flight${S.fl.length===1?'':'s'}, every route replayed.</p>`,dur:7000}]:[]),
   {c:'#19c2a8',h:`<small>Your top cities</small><ol class="wl">${S.cities.slice(0,5).map(([n,k],i)=>`<li style="--i:${i}"><b>${i+1}</b>${esc(n)}<span>${k}</span></li>`).join('')}</ol>`},
   ...(S.busy[0]&&S.busy[1]?[{c:'#ffb020',h:`<small>Your busiest month</small><h2>${esc(moL(S.busy[0]))}</h2><div class="wmon">${S.months.map(([d,n])=>`<i class="${d===S.busy[0]?'on':''}" style="--h:${n/S.mx}" title="${esc(moS(d))}: ${n}"></i>`).join('')}</div><p>${S.busy[1]} missions in one month.</p>`}]:[]),
   {c:'#7ad36b',h:`<small>Your rhythm</small><h2>${esc(X.clock[0])}</h2><div class="wmon wwd">${X.wd.map((n,k)=>`<i class="${k===X.top?'on':''}" style="--h:${n/wmx}"><em>${X.DAYS[k][0]}</em></i>`).join('')}</div><p>${esc(X.clock[1])} ${['Sundays','Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays'][X.top]} are your busiest day.</p>`},
@@ -763,9 +772,9 @@ function wrapped(y){const S=yirStats(y);if(!S.L.length)return;const lab=y?String
  document.body.appendChild(el);let i=-1,tm=0;const DUR=5200;
  const go=n=>{clearTimeout(tm);i=Math.max(0,Math.min(slides.length-1,n));const s=slides[i],box=el.querySelector('.wslide');
   el.style.setProperty('--wc',s.c);box.innerHTML=`<div class="ws${s.fin?' fin':''}">${s.h}</div>`;countUp(box);
-  el.querySelectorAll('.wbars i').forEach((b,k)=>{b.className=k<i?'d':k===i?'a':'';b.style.setProperty('--dur',DUR+'ms')});
+  el.querySelectorAll('.wbars i').forEach((b,k)=>{b.className=k<i?'d':k===i?'a':'';b.style.setProperty('--dur',(k===i&&s.dur||DUR)+'ms')});
   if(s.fin){el.querySelector('#wSave').onclick=()=>saveCard(S,lab,P);el.querySelector('#wShare').onclick=()=>{const u=location.origin+location.pathname;(navigator.share?navigator.share({title:'Grand Theft Agenda',text:'My calendar, as an open-world map',url:u}):navigator.clipboard.writeText(u).then(()=>toast('Link copied'))).catch(()=>{})};el.querySelector('#wAgain').onclick=()=>go(0)}
-  else if(!RM())tm=setTimeout(()=>go(i+1),DUR)};
+  else if(!RM())tm=setTimeout(()=>go(i+1),s.dur||DUR)};
  const end=()=>{clearTimeout(tm);removeEventListener('keydown',key,true);el.remove()};
  const key=e=>{if(e.key==='Escape'){e.stopPropagation();e.preventDefault();end()}else if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();e.stopPropagation();go(i+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();go(i-1)}else e.stopPropagation()};
  addEventListener('keydown',key,true);
