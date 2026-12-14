@@ -162,7 +162,7 @@ async function getToken(){
  if(!window.google?.accounts?.oauth2)await loadScript('https://accounts.google.com/gsi/client');
  return new Promise((ok,no)=>{
   const tc=google.accounts.oauth2.initTokenClient({client_id:CFG.googleClientId,scope:SCOPE,
-   callback:r=>{if(r.error||!r.access_token)return no(new Error(r.error_description||r.error||'Google sign-in was cancelled.'));
+   callback:r=>{if(r.error||!r.access_token)return no(new Error(/access_denied|unauthorized|admin_policy/.test(r.error||'')?'This Google account isn\'t invited to the preview yet. The demo missions show everything the site can do.':(r.error_description||'Google sign-in was cancelled.')));
     if(google.accounts.oauth2.hasGrantedAllScopes&&!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE))return no(new Error('Calendar access was not granted.'));
     token=r.access_token;tokenExp=Date.now()+(+r.expires_in||3600)*1000;ok(token)},
    error_callback:e=>no(new Error(e?.type==='popup_closed'?'The Google window was closed.':'Google sign-in failed.'))});
@@ -264,7 +264,7 @@ function ui(){
  const note=document.getElementById('note');if(!note)return;
  const set=()=>{note.innerHTML=CAL.source==='mine'
   ?`<span><b>Your Google Calendar</b> · synced ${ago(CAL.synced)}${CAL.stale?'<br><em class="stale">Flights and places read better now. Sync to update.</em>':''}</span><button id="calGo" type="button">Calendar</button>`
-  :`<span><b>Demo missions.</b> Names are made up.</span><button id="calGo" type="button">Use my calendar</button>`;
+  :`<span><b>You're viewing demo missions.</b> The names and plans are made up; the map, places and routes are real.</span><button id="calGo" type="button">Connect a calendar</button>`;
   note.querySelector('#calGo').onclick=()=>toggle(true)};
  set();
  const p=document.createElement('div');p.id='calp';p.setAttribute('role','dialog');p.setAttribute('aria-label','Calendar');
@@ -273,7 +273,7 @@ function ui(){
   p.innerHTML=`<div class="ch"><b>Calendar</b><button class="x" id="calX" aria-label="Close">✕</button></div>
   <div class="cs" role="radiogroup" aria-label="Missions from"><button id="calDemo" role="radio" aria-checked="${CAL.source==='demo'}">Demo missions</button><button id="calMine" role="radio" aria-checked="${CAL.source==='mine'}">My Google Calendar</button></div>
   ${CFG.googleClientId?`<button class="pri" id="calSync">${c?'Sync now':'Connect Google Calendar'}</button>
-   <p class="cm">Read only. Grand Plans never changes your calendar. Your events stay in this browser.${c?` Last sync ${ago(c.synced)}: ${c.missions.length} missions${c.skipped?`, ${c.skipped} events with no place were left off the map`:''}.`:''}</p>`
+   <p class="cm">${c?'':'<b>Private preview:</b> only invited Google accounts can connect for now. Everyone else can explore the demo, which works exactly the same. '}Read only. Grand Plans never changes your calendar. Your events stay in this browser.${c?` Last sync ${ago(c.synced)}: ${c.missions.length} missions${c.skipped?`, ${c.skipped} events with no place were left off the map`:''}.`:''}</p>`
   :`<p class="cm">Connecting a calendar needs a Google client ID in config.js. Until then, the demo shows what it looks like.</p>`}
   ${cals.length?`<fieldset class="cl"><legend>Calendars to read</legend>${cals.map(k=>`<label><input type="checkbox" value="${esc(k.id)}" ${k.on?'checked':''}><i style="background:${/^#[0-9a-f]{3,8}$/i.test(k.color||'')?k.color:'#888'}"></i>${esc(k.name)}</label>`).join('')}</fieldset>`:''}
   <fieldset class="cw"><legend>Mission writer</legend>

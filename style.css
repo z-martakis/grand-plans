@@ -421,3 +421,4 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
  #locp{left:8px;right:8px;width:auto;bottom:52px}
 }
 @media (max-width:760px){.maplibregl-ctrl-bottom-right{bottom:44px}#app .maplibregl-ctrl-attrib.maplibregl-compact{margin:0 8px 8px 0}}
+#calp .ck[hidden],#calp [hidden]{display:none}
