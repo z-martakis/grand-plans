@@ -289,7 +289,14 @@ function place(){
   if(cx+cw>box.width-12)cx=x-cw-26;
   if(cx<12){cx=Math.max(12,x-cw/2);cy=y+18}
   if(off){cx=(box.width-cw)/2;cy=70}
-  cy=Math.min(Math.max(box.width>760?124:60,cy),box.height-ch-12);
+  const minY=box.width>760?124:60;cy=Math.min(Math.max(minY,cy),box.height-ch-12);
+  // keep clear of the destination bar: above it, beside it, or (last resort) over the map edge away from it
+  const rt=$('#route');if(rt.classList.contains('on')){const q=rt.getBoundingClientRect(),r={l:q.left-box.left,t:q.top-box.top,r:q.right-box.left,b:q.bottom-box.top};
+   const hit=(x,y)=>x<r.r+10&&x+cw>r.l-10&&y<r.b+10&&y+ch>r.t-10;
+   if(hit(cx,cy)){const cands=[[cx,r.t-ch-12],[r.r+14,cy],[r.r+14,Math.min(Math.max(minY,r.t),box.height-ch-12)],[box.width-cw-12,minY],[r.l,r.t-ch-12]];
+    const fits=([x,y])=>x>=12&&y>=minY-60&&x+cw<=box.width-12&&y+ch<=box.height-12&&!hit(x,y);
+    const c=cands.find(fits)||cands.map(([x,y])=>[Math.min(Math.max(12,x),box.width-cw-12),Math.min(Math.max(12,y),box.height-ch-12)]).find(p=>!hit(...p));
+    if(c){cx=c[0];cy=c[1]}else{rt.classList.add('tuck')}}else rt.classList.remove('tuck')}
   card.style.left=cx+'px';card.style.top=cy+'px';
  }else edge.style.display='none';
 }
@@ -400,7 +407,7 @@ const tp=tripPanel();el.classList.toggle('tall',/class="(alts|tturn)"/.test(tp))
  el.innerHTML=`<div class="rr"><span class="ri">${ICONS.svg(ic)}</span><span class="rt"><small>Destination</small><b>${esc(name)}</b><span>${info}</span></span>${gmLink()}<button id="rd">Details</button><button id="rx" aria-label="Remove destination">✕</button></div>${chips}${window.LIVE&&LIVE.on()&&LIVE.err&&!dest.flight&&!Object.values(routes).some(r=>r&&r.live)?`<p class="lerr">Live traffic is off right now (${esc(LIVE.err)}). Showing open map routes instead.</p>`:''}${tp}`;
  el.classList.add('on');
  el.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));bindTrip(el);
- $('#rd').onclick=()=>{dest.poi?(sel=dest,$('#card').classList.add('on'),place()):select(dest,false)};
+ $('#rd').onclick=()=>{dest.poi?(sel=dest,$('#card').classList.add('on'),place()):select(dest,false);setTimeout(()=>{if(sel===dest)fitRoute()},60)};
  $('#route .rt').onclick=fitRoute;$('#route .rt').title='Show the whole route';
  $('#rx').onclick=()=>{dest=null;routeBar();render();syncKeys();toast('Destination removed')}}
 function syncKeys(){$('#kWay span').textContent=(sel&&dest===sel)||(!sel&&dest)?'Remove destination':'Set destination';$('#kWay').disabled=!sel&&!dest}
@@ -423,6 +430,7 @@ function routePad(){const b=boxM(),vis=el=>el&&el.offsetParent!==null&&getComput
   if(q.height>b.height*.4&&q.right-b.left<b.width*.6)left=Math.max(left,q.right-b.left+40); // docked as a side sheet
   else bottom=Math.max(bottom,b.bottom-q.top+28)}
  const k=$('#keys');if(vis(k))right=Math.max(right,b.right-r(k).left+16);
+ const cd=$('#card');if(cd.classList.contains('on')&&dest&&sel===dest)right=Math.max(right,cd.offsetWidth+56); // leave room for the open card beside the pin
  const fit=(a,c,size)=>{const s=a+c,max=size*.6;return s>max?[a*max/s,c*max/s]:[a,c]};
  [top,bottom]=fit(top,bottom,b.height);[left,right]=fit(left,right,b.width);
  return{top:Math.round(top),bottom:Math.round(bottom),left:Math.round(left),right:Math.round(right)}}
