@@ -20,7 +20,7 @@ const GLYPH={
  food:'<path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v5M9 3v5" fill="none" stroke="#e0533d" stroke-width="2" stroke-linecap="round"/><path d="M17 21V3c-2.5 1-3.5 4-3.5 8 0 1.5.8 2.5 2 2.5h1.5" fill="#e0533d" stroke="#e0533d" stroke-width="1.6" stroke-linejoin="round"/>',
  car:'<path d="M3 15.5v-3l2.2-4.3A2 2 0 0 1 7 7h10a2 2 0 0 1 1.8 1.2L21 12.5v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" fill="#2f6fd6"/><path d="M6.5 11.5l1.4-2.8h8.2l1.4 2.8z" fill="#cfe0fb"/><circle cx="7.5" cy="16.5" r="2.2" fill="#1e2230" stroke="#fbfbfd" stroke-width="1.2"/><circle cx="16.5" cy="16.5" r="2.2" fill="#1e2230" stroke="#fbfbfd" stroke-width="1.2"/>',
  golf:'<ellipse cx="12" cy="19.5" rx="8" ry="2.3" fill="#9ed49a"/><ellipse cx="12" cy="19.5" rx="2" ry=".8" fill="#1e2230"/><path d="M12 19.3V3.5" stroke="#1e2230" stroke-width="1.8" stroke-linecap="round"/><path d="M12.5 3.5l7 3-7 3z" fill="#e0533d"/>',
- plane:'<path d="M12 2c.9 0 1.5.9 1.5 2v5.2l7.5 4.3v2l-7.5-2.3v4.6l2.2 1.6V21L12 20l-3.7 1v-1.6l2.2-1.6v-4.6L3 15.5v-2l7.5-4.3V4c0-1.1.6-2 1.5-2z" fill="#1e2230" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>'
+ plane:'<path d="M12 2c.9 0 1.5.9 1.5 2v5.2l7.5 4.3v2l-7.5-2.3v4.6l2.2 1.6V21L12 20l-3.7 1v-1.6l2.2-1.6v-4.6L3 15.5v-2l7.5-4.3V4c0-1.1.6-2 1.5-2z" fill="#fff" stroke="#1e2230" stroke-width="1.4" stroke-linejoin="round"/>'
 };
 const glyph=(c)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${GLYPH[c]}</svg>`;
 const HOME=MM.home,AP=MM.airports;
@@ -140,10 +140,22 @@ function gc(a,b,n=96){ // great-circle points, unwrapped so the line never jumps
 function bearing(p,q){const r=Math.PI/180,y=Math.sin((q[0]-p[0])*r)*Math.cos(q[1]*r),x=Math.cos(p[1]*r)*Math.sin(q[1]*r)-Math.sin(p[1]*r)*Math.cos(q[1]*r)*Math.cos((q[0]-p[0])*r);return Math.atan2(y,x)/r}
 function flightData(){
  const fl=vis().filter(m=>m.flight),lines=[],planes=[];
- for(const m of fl){const a=AP[m.flight[0]],b=AP[m.flight[1]],pts=gc(a,b),mid=pts[pts.length>>1],nx=pts[(pts.length>>1)+1];
+ const ends=[];let selPts=null;
+ for(const m of fl){const a=AP[m.flight[0]],b=AP[m.flight[1]],pts=gc(a,b);
   lines.push({type:'Feature',properties:{id:m.id,sel:sel===m?1:0,done:status(m)==='done'?1:0},geometry:{type:'LineString',coordinates:pts}});
-  planes.push({type:'Feature',properties:{id:m.id,rot:bearing(mid,nx)},geometry:{type:'Point',coordinates:mid}})}
- return {lines:{type:'FeatureCollection',features:lines},planes:{type:'FeatureCollection',features:planes}}}
+  for(const p of [a,b])ends.push({type:'Feature',properties:{sel:sel===m?1:0},geometry:{type:'Point',coordinates:ll(p)}});
+  if(sel===m)selPts=pts}
+ return {lines:{type:'FeatureCollection',features:lines},ends:{type:'FeatureCollection',features:ends},selPts}}
+// the selected flight gets a gradient trail and a plane gliding along it
+let flyAnim=0;
+function animatePlane(pts){cancelAnimationFrame(flyAnim);const src=map.getSource('planes'),sel_=map.getSource('flight-sel');
+ if(!pts){src.setData({type:'FeatureCollection',features:[]});sel_.setData({type:'FeatureCollection',features:[]});return}
+ sel_.setData({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:pts}});
+ const n=pts.length-1,still=RM(),t0=performance.now(),D=7000;
+ const frame=t=>{const f=still?.5:((t-t0)%D)/D,e=f<.5?2*f*f:1-((-2*f+2)**2)/2,i=Math.min(n-1,Math.floor(e*n)),k=e*n-i,a=pts[i],b=pts[i+1];
+  src.setData({type:'Feature',properties:{rot:bearing(a,b)},geometry:{type:'Point',coordinates:[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]}});
+  if(!still)flyAnim=requestAnimationFrame(frame)};
+ frame(t0)}
 function destData(){if(!dest)return {type:'FeatureCollection',features:[]};return {type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:gc(HOME,dest,48)}}]}}
 function drawPins(){
  if(!ready)return;
@@ -160,7 +172,7 @@ function drawPins(){
   el.innerHTML='<svg width="26" height="32" viewBox="0 0 26 32"><path d="M13 31s11-11 11-18A11 11 0 0 0 2 13c0 7 11 18 11 18z" fill="#ffc93c" stroke="#1e2230" stroke-width="2"/><circle cx="13" cy="13" r="4" fill="#1e2230"/></svg>';
   el.addEventListener('click',e=>{e.stopPropagation();marks.splice(i,1);store.set('mm-marks',marks);toast('Marker removed');drawPins()});
   return new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([k.lon,k.lat]).addTo(map)});
- const f=flightData();map.getSource('flights').setData(f.lines);map.getSource('planes').setData(f.planes);map.getSource('dest').setData(destData());
+ const f=flightData();map.getSource('flights').setData(f.lines);map.getSource('ends').setData(f.ends);animatePlane(f.selPts);map.getSource('dest').setData(destData());
  const live=vis().filter(m=>status(m)==='live'&&!m.flight);
  map.getSource('zones').setData({type:'FeatureCollection',features:live.map(m=>({type:'Feature',properties:{c:TYPES[m.type].c},geometry:{type:'Point',coordinates:ll(m)}}))});
  place();
@@ -283,10 +295,16 @@ function boot(){
   for(const [k,v] of Object.entries(PT))map.addLayer({id:'poi-'+k,type:'symbol',source:'omt','source-layer':'poi',minzoom:v.min,filter:POIF[k],layout:{'icon-image':'i-'+k,'icon-size':['interpolate',['linear'],['zoom'],v.min,.75,17,1],'icon-allow-overlap':false,'symbol-sort-key':['get','rank'],
    'text-field':['step',['zoom'],'',16,['coalesce',['get','name:en'],['get','name']]],'text-font':['Noto Sans Regular'],'text-size':11,'text-offset':[0,1.4],'text-anchor':'top','text-optional':true},paint:{'text-color':'#5d6577','text-halo-color':'#fff','text-halo-width':1.2,'icon-opacity':.95}});
   map.addSource('flights',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-  map.addLayer({id:'flight-glow',type:'line',source:'flights',layout:{'line-cap':'round'},paint:{'line-color':'#1e2230','line-opacity':.25,'line-width':7}});
-  map.addLayer({id:'flight',type:'line',source:'flights',layout:{'line-cap':'round'},paint:{'line-color':['case',['==',['get','done'],1],'#9aa3b5','#4aa8ff'],'line-width':['case',['==',['get','sel'],1],4.5,3],'line-dasharray':[1.5,1.2]}});
+  // other flights: a faint contrail. Selected flight: glowing gradient trail with a moving plane
+  map.addLayer({id:'flight',type:'line',source:'flights',layout:{'line-cap':'round'},paint:{'line-color':'#2d3550','line-opacity':['case',['==',['get','sel'],1],0,['==',['get','done'],1],.15,.35],'line-width':['interpolate',['linear'],['zoom'],2,1.2,8,2]}});
+  map.addLayer({id:'flight-hit',type:'line',source:'flights',paint:{'line-color':'#000','line-opacity':0,'line-width':14}});
+  map.addSource('flight-sel',{type:'geojson',lineMetrics:true,data:{type:'FeatureCollection',features:[]}});
+  map.addLayer({id:'flight-sel-glow',type:'line',source:'flight-sel',layout:{'line-cap':'round'},paint:{'line-color':'#ffffff','line-opacity':.45,'line-width':8,'line-blur':6}});
+  map.addLayer({id:'flight-sel',type:'line',source:'flight-sel',layout:{'line-cap':'round'},paint:{'line-width':['interpolate',['linear'],['zoom'],2,2.2,8,3.5],'line-gradient':['interpolate',['linear'],['line-progress'],0,'rgba(74,168,255,0.2)',.6,'#4aa8ff',1,'#1f6fd6']}});
+  map.addSource('ends',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addLayer({id:'ends',type:'circle',source:'ends',paint:{'circle-radius':['case',['==',['get','sel'],1],4.5,3],'circle-color':'#ffffff','circle-stroke-color':'#1e2230','circle-stroke-width':1.5,'circle-opacity':['case',['==',['get','sel'],1],1,.7],'circle-stroke-opacity':['case',['==',['get','sel'],1],1,.5]}});
   map.addSource('planes',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-  map.addLayer({id:'planes',type:'symbol',source:'planes',layout:{'icon-image':'i-plane','icon-size':.8,'icon-rotate':['get','rot'],'icon-rotation-alignment':'map','icon-allow-overlap':true}});
+  map.addLayer({id:'planes',type:'symbol',source:'planes',layout:{'icon-image':'i-plane','icon-size':.7,'icon-rotate':['get','rot'],'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true}});
   map.addSource('dest',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   map.addLayer({id:'dest-case',type:'line',source:'dest',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#1e2230','line-opacity':.35,'line-width':9}});
   map.addLayer({id:'dest',type:'line',source:'dest',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ff4f9a','line-width':5}});
@@ -294,7 +312,7 @@ function boot(){
    map.on('click','poi-'+k,e=>{const f=e.features&&e.features[0];if(f)showPlace(f)});
    map.on('mouseenter','poi-'+k,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','poi-'+k,()=>map.getCanvas().style.cursor='');
   }
-  map.on('click','flight',e=>{const id=e.features?.[0]?.properties.id;const m=ALL.find(x=>x.id===id);if(m)select(m,false)});
+  map.on('click','flight-hit',e=>{const id=e.features?.[0]?.properties.id;const m=ALL.find(x=>x.id===id);if(m)select(m,false)});
   const meEl=document.createElement('div');meEl.id='me';meEl.innerHTML='<svg width="30" height="30" viewBox="0 0 30 30" aria-label="You"><circle cx="15" cy="15" r="13" fill="#1e2230" fill-opacity=".8"/><path d="M15 5l7 18-7-4.5-7 4.5z" fill="#fff" stroke-linejoin="round"/></svg>';
   meMarker=new maplibregl.Marker({element:meEl}).setLngLat(ll(HOME)).addTo(map);
   ready=true;$('#load').remove();
