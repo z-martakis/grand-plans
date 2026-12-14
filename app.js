@@ -46,7 +46,8 @@ const soon=m=>status(m)==='up'&&m.start-now<6*3600e3;
 function miles(a,b){const R=3958.8,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 const fmtMi=v=>v<.1?Math.round(v*5280)+' ft':v<10?v.toFixed(1)+' mi':Math.round(v).toLocaleString()+' mi';
 const fmtH=h=>{const m=Math.round(h*60);return `${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`};
-const mono=(m,cls='mono')=>`<span class="${cls} ${m.main?'':'side'}" style="--c:${TYPES[m.type].c}">${status(m)==='done'?'✓':m.mono}</span>`;
+const ico=(name,cls='')=>`<span class="ico ${cls}">${ICONS.svg(name)}</span>`;
+const mono=(m,cls='mono')=>`<span class="${cls} ic ${m.main?'':'side'} ${status(m)==='done'?'dn':''}" style="--c:${TYPES[m.type].c}">${ICONS.svg(m.icon||'pin')}</span>`;
 let M=ALL,R={from:mon,to:addD(mon,7)},kind='week',showCust=false;
 let hiddenP=new Set(),hidden=new Set(),q='',day=-1,sel=null,dest=null,tab='map',map=null,ready=false,pitched=false;
 
@@ -57,7 +58,7 @@ function rangeLabel(){const {from,to}=R,n=Math.round((to-from)/864e5);
  return sd(from)+' – '+sd(addD(to,-1))}
 const isWeek=()=>Math.round((R.to-R.from)/864e5)<=7;
 function drawRail(){$('#rail').innerHTML=Object.entries(TYPES).map(([k,v])=>{const on=k==='all'?hidden.size===0:!hidden.has(k),list=k==='all'?M:M.filter(m=>m.type===k),n=list.length,nu=list.some(m=>!seen.has(m.id));return `<button id="f-${k}" aria-label="${k==='all'?(on?'Hide all':'Show all'):v.n} (${n})" title="${k==='all'?(on?'Hide all':'Show all'):(on?'Hide ':'Show ')+v.n}" aria-pressed="${on}" style="--c:${v.c}" data-k="${k}"><svg class="i" viewBox="0 0 24 24">${ICON[k]}</svg>${k==='all'?'':`<em>${n}</em>`}${nu&&k!=='all'?'<span class="nw"></span>':''}</button>`}).join('')
- +'<hr>'+Object.entries(PT).map(([k,v])=>`<button class="pl" id="f-${k}" data-p="${k}" aria-pressed="${!hiddenP.has(k)}" style="--c:${v.c}" title="${hiddenP.has(k)?'Show':'Hide'} ${v.n}" aria-label="${v.n}"><span>${glyph(k)}</span></button>`).join('')}
+ +'<hr>'+Object.entries(PT).map(([k,v])=>`<button class="pl" id="f-${k}" data-p="${k}" aria-pressed="${!hiddenP.has(k)}" style="--c:${v.c}" title="${hiddenP.has(k)?'Show':'Hide'} ${v.n}" aria-label="${v.n}">${ICONS.svg(k)}</button>`).join('')}
 $('#rail').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.p){const k=b.dataset.p;hiddenP.has(k)?hiddenP.delete(k):hiddenP.add(k);if(ready)map.setLayoutProperty('poi-'+k,'visibility',hiddenP.has(k)?'none':'visible');drawRail();$('#f-'+k)?.focus();return}
  const k=b.dataset.k;
@@ -163,7 +164,7 @@ function drawPins(){
  for(const m of vis()){
   const el=document.createElement('button');
   el.className=`pin ${status(m)} ${m.main?'':'side'} ${sel===m?'sel':''} ${dest===m?'dest':''}`;el.dataset.id=m.id;el.style.setProperty('--c',TYPES[m.type].c);el.setAttribute('aria-label',m.title);
-  el.innerHTML=`<span class="tt">${esc(m.title)} · ${fmtMi(miles(HOME,m))}</span>${seen.has(m.id)?'':'<i class="nw"></i>'}<span class="h"><span>${status(m)==='done'?'✓':esc(m.mono)}</span></span><span class="d">${dest===m?'Destination ':''}${fmtMi(miles(HOME,m))}</span>`;
+  el.innerHTML=`<span class="tt">${esc(m.title)} · ${fmtMi(miles(HOME,m))}</span>${seen.has(m.id)?'':'<i class="nw"></i>'}<span class="h">${ICONS.svg(m.icon||'pin')}${status(m)==='done'?'<i class="ok">✓</i>':''}</span><span class="tail"></span><span class="d">${dest===m?'Destination ':''}${fmtMi(miles(HOME,m))}</span>`;
   el.addEventListener('click',e=>{e.stopPropagation();select(m,false)});
   pinMarkers.push({m,el,mk:new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(ll(m)).addTo(map)});
  }
@@ -192,7 +193,7 @@ function cluster(){
   if(solo)continue;
   const ms=g.items.map(p=>p.m),city=[...new Set(ms.map(m=>m.city))];
   const el=document.createElement('button');el.className='clu';el.setAttribute('aria-label',`${ms.length} missions in ${city.join(', ')}. Zoom in`);
-  el.innerHTML=`<span class="stk">${ms.slice(0,4).map(m=>`<span class="${m.main?'':'side'}" style="--c:${TYPES[m.type].c}">${esc(m.mono)}</span>`).join('')}<b>${ms.length}</b></span><span class="cn">${esc(city.length>1?city[0]+' +'+(city.length-1):city[0])}</span>`;
+  el.innerHTML=`<span class="stk">${ms.slice(0,4).map(m=>`<span>${ICONS.svg(m.icon||'pin')}</span>`).join('')}<b>${ms.length}</b></span><span class="cn">${esc(city.length>1?city[0]+' +'+(city.length-1):city[0])}</span>`;
   el.addEventListener('click',e=>{e.stopPropagation();const pts=ms.map(ll);if(pts.every(p=>p[0]===pts[0][0]&&p[1]===pts[0][1]))map.flyTo({center:pts[0],zoom:map.getZoom()+3});else fitPts(pts)});
   const lon=ms.reduce((s,m)=>s+m.lon,0)/ms.length,lat=ms.reduce((s,m)=>s+m.lat,0)/ms.length;
   cluMarkers.push(new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([lon,lat]).addTo(map));
@@ -210,7 +211,7 @@ function place(){
   if(cx+cw>box.width-12)cx=x-cw-26;
   if(cx<12){cx=Math.max(12,x-cw/2);cy=y+18}
   if(off){cx=(box.width-cw)/2;cy=70}
-  cy=Math.min(Math.max(60,cy),box.height-ch-12);
+  cy=Math.min(Math.max(box.width>760?124:60,cy),box.height-ch-12);
   card.style.left=cx+'px';card.style.top=cy+'px';
  }else edge.style.display='none';
 }
@@ -230,7 +231,7 @@ function select(m,fly){
  const c=TYPES[m.type].c,s=status(m),d=miles(HOME,m),card=$('#card');card.style.setProperty('--c',c);
  let extra='';
  if(m.flight){const a=AP[m.flight[0]],b=AP[m.flight[1]];extra=`<span><b>${a.n} → ${b.n}</b></span><span>${fmtMi(miles(a,b))}</span><span>${fmtH(m.len)} in the air</span><span>Lands ${fmtT(m.end)}</span>`}
- card.innerHTML=`<div class="top"><span class="av ${m.main?'':'side'}">${esc(m.mono)}</span><h2><span class="kind">${m.main?'Story':'Optional'} · ${m.flight?'Flight':TYPES[m.type].n}</span>${esc(m.title)}</h2><button class="x" id="cx" aria-label="Close">✕</button></div><p>${esc(m.brief)}</p><div class="meta"><span><b>${fmtD(m.start)}</b> ${fmtT(m.start)}</span>${m.flight?extra:`<span>${esc(m.place)}</span><span>${fmtMi(d)} away</span>`}${s==='done'?'<span><b>Mission complete</b></span>':s==='live'?'<span><b>In progress</b></span>':soon(m)?'<span><b>Starting soon</b></span>':''}</div><div class="act"><button class="pri" id="cw">${dest===m?'Remove destination':'Set destination'}</button><button id="cd">${doneSet.has(m.id)?'Undo complete':'Mark complete'}</button><button id="cs">Share</button></div>`;
+ card.innerHTML=`<div class="top"><span class="av ic ${m.main?'':'side'}" style="--c:${c}">${ICONS.svg(m.icon||'pin')}</span><h2><span class="kind">${m.main?'Story':'Optional'} · ${m.flight?'Flight':TYPES[m.type].n}</span>${esc(m.title)}</h2><button class="x" id="cx" aria-label="Close">✕</button></div><p>${esc(m.brief)}</p><div class="meta"><span><b>${fmtD(m.start)}</b> ${fmtT(m.start)}</span>${m.flight?extra:`<span>${esc(m.place)}</span><span>${fmtMi(d)} away</span>`}${s==='done'?'<span><b>Mission complete</b></span>':s==='live'?'<span><b>In progress</b></span>':soon(m)?'<span><b>Starting soon</b></span>':''}</div><div class="act"><button class="pri" id="cw">${dest===m?'Remove destination':'Set destination'}</button><button id="cd">${doneSet.has(m.id)?'Undo complete':'Mark complete'}</button><button id="cs">Share</button></div>`;
  if(tab==='map')card.classList.add('on');
  render();syncKeys();
  if(fly)flyTo(m);else place();
@@ -243,7 +244,7 @@ function showPlace(f){
  const p={poi:1,id:'poi',n:f.properties['name:en']||f.properties.name||'Unnamed place',c:f.layer.id.slice(4),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],sub:(f.properties.subclass||f.properties.class||'').replace(/_/g,' ')};
  sel=p;const card=$('#card');card.style.setProperty('--c',PT[p.c].c);
  const nm=M.filter(m=>!m.flight&&miles(p,m)<.6).sort((a,b)=>miles(p,a)-miles(p,b))[0];
- card.innerHTML=`<div class="top"><span class="av poi-av">${glyph(p.c)}</span><h2><span class="kind">Place · ${esc(p.sub||PT[p.c].n)}</span>${esc(p.n)}</h2><button class="x" id="cx" aria-label="Close">✕</button></div><div class="meta" style="margin-top:10px"><span>${fmtMi(miles(HOME,p))} from home</span><span>From OpenStreetMap</span></div>${nm?`<p style="margin:10px 0 0;font-size:15px;color:var(--mute)">Near your mission <b style="color:var(--ink)">${esc(nm.title)}</b>, ${fmtMi(miles(p,nm))} away.</p>`:''}<div class="act"><button class="pri" id="cw">${dest&&dest.lat===p.lat&&dest.lon===p.lon?'Remove destination':'Set destination'}</button></div>`;
+ card.innerHTML=`<div class="top"><span class="av ic" style="--c:${PT[p.c].c}">${ICONS.svg(p.c)}</span><h2><span class="kind">Place · ${esc(p.sub||PT[p.c].n)}</span>${esc(p.n)}</h2><button class="x" id="cx" aria-label="Close">✕</button></div><div class="meta" style="margin-top:10px"><span>${fmtMi(miles(HOME,p))} from home</span><span>From OpenStreetMap</span></div>${nm?`<p style="margin:10px 0 0;font-size:15px;color:var(--mute)">Near your mission <b style="color:var(--ink)">${esc(nm.title)}</b>, ${fmtMi(miles(p,nm))} away.</p>`:''}<div class="act"><button class="pri" id="cw">${dest&&dest.lat===p.lat&&dest.lon===p.lon?'Remove destination':'Set destination'}</button></div>`;
  if(tab==='map')card.classList.add('on');syncKeys();place();
  $('#cx').onclick=close;$('#cw').onclick=toggleDest;
 }
@@ -278,8 +279,7 @@ function svgImage(svg,size){return new Promise((res,rej)=>{const img=new Image(s
 async function addIcons(){
  const S=64;
  for(const k of Object.keys(PT)){
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#fbfbfd" stroke="#c3cad6" stroke-width="1.5"/><g transform="translate(5.5 5.5) scale(.875)">${GLYPH[k]}</g></svg>`;
-  map.addImage('i-'+k,await svgImage(svg,S),{pixelRatio:2});
+  map.addImage('i-'+k,await svgImage(ICONS.svg(k,S),S),{pixelRatio:2});
  }
  map.addImage('i-plane',await svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 24 24">${GLYPH.plane}</svg>`,S),{pixelRatio:2});
 }

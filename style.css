@@ -165,3 +165,25 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .clu .stk b{font:700 16px "Barlow Condensed",sans-serif;color:#fff;padding:0 6px 0 8px;align-self:center}
 .clu .cn{margin-top:4px;font:700 13px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#1e2230;background:rgba(255,255,255,.92);border-radius:4px;padding:1px 6px;white-space:nowrap}
 .clu:hover .stk{border-color:#ffc93c}
+
+/* illustrated icons */
+.ic svg,.ico svg{width:100%;height:100%;display:block}
+.mono.ic{background:none;padding:0;box-shadow:0 0 0 2px var(--c);overflow:hidden;width:30px;height:30px}
+.mono.ic.side{box-shadow:0 0 0 1.5px rgba(255,255,255,.6)}
+.mono.ic.dn{filter:grayscale(.9);opacity:.7}
+.pin .h{width:46px;height:46px;border-radius:50%;transform:none;background:#fff;border:3px solid var(--c);padding:0;overflow:visible;position:relative;display:block}
+.pin .h svg{width:100%;height:100%;border-radius:50%}
+.pin.side .h{width:38px;height:38px;border:2px solid #fff;background:#fff}
+.pin .tail{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid var(--c);margin-top:-2px}
+.pin.side .tail{border-top-color:#fff;border-left-width:6px;border-right-width:6px;border-top-width:7px}
+.pin.done .h{filter:grayscale(.85) brightness(1.08)}
+.pin .ok{position:absolute;right:-4px;bottom:-2px;width:18px;height:18px;border-radius:50%;background:#19c2a8;color:#fff;font:700 12px/18px Barlow,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
+.pin.sel::before{top:20px}
+.pin .d{margin-top:2px}
+#card .av.ic{width:48px;height:48px;border-radius:50%;background:none;box-shadow:0 0 0 3px var(--c);overflow:hidden}
+#card .av.ic.side{box-shadow:0 0 0 2px #fff}
+#card .top{grid-template-columns:48px minmax(0,1fr) 32px}
+.clu .stk span{background:#fff;overflow:hidden}
+.clu .stk span svg{width:100%;height:100%}
+#rail .pl svg{width:32px;height:32px}
+.br .mono.ic{width:30px;height:30px}
