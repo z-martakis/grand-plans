@@ -481,3 +481,12 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #yir .yplay:disabled{opacity:.4}
 #keys button.hot span{color:#ff8fc0}
 @media (max-width:760px){#yir .yh{flex-wrap:wrap;gap:12px}#yir .yhr{order:-1;width:100%;justify-content:space-between}#yir .yplay{min-height:44px;font-size:18px}#keys #kWrap{background:linear-gradient(90deg,#ff4f9a,#a48bff)}#keys #kWrap span{color:#fff}}
+/* your flights only */
+#calp .clr{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#calp .clr .cfl{font-size:11px;opacity:.75;white-space:nowrap}
+#calp .cy input#calName{width:100%;box-sizing:border-box;margin:4px 0 6px}
+#calp .cy details summary{cursor:pointer;font-size:12px;margin:4px 0}
+#calp .cy ul{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto}
+#calp .cy li{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:12px;padding:5px 0;border-top:1px solid rgba(255,255,255,.08)}
+#calp .cy li em{opacity:.65}
+#calp .cy li button{flex:none;font-size:11px}

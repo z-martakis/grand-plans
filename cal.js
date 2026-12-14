@@ -12,13 +12,13 @@ const GAPI='https://www.googleapis.com/calendar/v3';
 const MODEL='claude-opus-5-5';
 const SDK_URL='https://esm.sh/@anthropic-ai/sdk@1.20.0';
 const TYPES=['date','work','fit','social','travel'];
-const PARSER=4,BUILD='Dec 14 · v4 (full years)'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
+const PARSER=5,BUILD='Dec 14 · v5 (your flights only)'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
 
 /* ---------- swap in your missions (before app.js reads MM) ---------- */
 const cache=S.get('gp-cal',null);
 const mine=S.get('gp-cal-mode','demo')==='mine'&&cache&&Array.isArray(cache.missions);
-if(mine){MM.missions=cache.missions;Object.assign(MM.airports,cache.airports||{});for(const c of cache.cities||[])MM.cities.push(c)}
-window.CAL={source:mine?'mine':'demo',priv:()=>!!S.get('gp-priv',false),synced:mine?cache.synced:0,stale:mine&&cache.v!==PARSER};
+if(mine){const ov=S.get('gp-flt',{});MM.missions=cache.missions.filter(m=>!m.flight||(m.id in ov?!!ov[m.id]:!m.other));Object.assign(MM.airports,cache.airports||{});for(const c of cache.cities||[])MM.cities.push(c)}
+window.CAL={notMine:id=>{const o=S.get('gp-flt',{});o[id]=0;S.set('gp-flt',o);location.reload()},source:mine?'mine':'demo',priv:()=>!!S.get('gp-priv',false),synced:mine?cache.synced:0,stale:mine&&cache.v!==PARSER};
 
 /* ---------- small helpers ---------- */
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
@@ -123,6 +123,19 @@ function flightOf(ev,ctx){
  return [from,to];
 }
 
+/* ---------- whose flight is it? Shared calendars hold other people's trips ---------- */
+const CONF=/\b(confirmation|conf\.?|record locator|booking (?:ref(?:erence)?|code|number)|reservation (?:code|number|#)|pnr|e-?ticket)\b\s*(?:#|no\.?|number|code)?\s*[:#]?\s*([A-Z0-9]{5,8})\b/i;
+const PAX=/\b(passengers?|travell?ers?|names?)\b\s*:/i;
+function flightMine(c,e,summary){
+ const fc=S.get('gp-flt-cals',null),calOk=fc?fc.includes(c.id):c.primary;
+ if(!calOk)return 'from a shared calendar';
+ const txt=[summary,e.location||'',e.description||''].join('\n'),me=S.get('gp-my-name','').trim().toLowerCase();
+ const named=me&&me.split(/\s+/).filter(w=>w.length>1).some(w=>new RegExp('\\b'+w.replace(/[^a-z\u00c0-\u024f'-]/g,'')+'\\b','i').test(txt));
+ if(me&&(PAX.test(txt)||(e.organizer&&!e.organizer.self))&&!named)return 'your name is not on it';
+ if(e.eventType==='fromGmail'||CONF.test(txt)||named)return '';
+ return 'no confirmation number';
+}
+
 /* ---------- flight numbers (AeroDataBox on RapidAPI, your own key, called only when you sync) ---------- */
 const fnCache=S.get('gp-fn',{});let lastFn=0;
 function flightNo(summary){const m=summary.match(/\(([A-Z0-9]{2})\s?(\d{1,4})\)/)||(/\bflight\b|✈|\b(airlines?|airways)\b/i.test(summary)&&summary.match(/\b([A-Z][A-Z0-9]|[0-9][A-Z])\s?(\d{1,4})\b/));
@@ -176,7 +189,7 @@ async function listCalendars(){const d=await gget('/users/me/calendarList',{minA
  return (d.items||[]).map(c=>({id:c.id,name:c.summaryOverride||c.summary,primary:!!c.primary,color:c.backgroundColor,on:!!c.primary||(!!c.selected&&!/#(holiday|contacts|weeknum)@|addressbook#/.test(c.id))}))}
 async function listEvents(calId,from,to){const out=[];let pageToken='';
  do{const d=await gget('/calendars/'+encodeURIComponent(calId)+'/events',{timeMin:from.toISOString(),timeMax:to.toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'2500',
-   fields:'items(id,summary,location,description,start,end,status,htmlLink,eventType,attendees(self,responseStatus)),nextPageToken',...(pageToken?{pageToken}:{})});
+   fields:'items(id,summary,location,description,start,end,status,htmlLink,eventType,attendees(self,responseStatus),organizer(self)),nextPageToken',...(pageToken?{pageToken}:{})});
   out.push(...(d.items||[]));pageToken=d.nextPageToken||''}while(pageToken&&out.length<5000);
  return out}
 
@@ -199,17 +212,19 @@ async function sync(progress){
   const len=Math.max(.25,(end-start)/3600e3),summary=(e.summary||'Busy').trim();
   const base={id:'g'+hash(c.id+'|'+e.id),at:localAt(start),len:+len.toFixed(2),orig:summary,link:e.htmlLink||''};
   let fl=flightOf({...e,summary,startMs:+start},fctx),fx=null;const no=flightNo(summary);
-  if(no&&S.get('gp-fn-key','')){progress(`Looking up flight ${no}…`);
+  const why=fl||no?flightMine(c,e,summary):'';
+  if(no&&!why&&S.get('gp-fn-key','')){progress(`Looking up flight ${no}…`);
    try{const x=await lookupFlight(no,localAt(start).slice(0,10));
     if(x&&x.from.iata&&x.to.iata){for(const a of [x.from,x.to])if(!AIR[a.iata]&&isFinite(a.lat))AIR[a.iata]=[a.city,a.city,a.lat,a.lon,2];
      if(AIR[x.from.iata]&&AIR[x.to.iata]){fl=[x.from.iata,x.to.iata];fx={no,air:x.airline,ac:x.ac,term:x.term,gate:x.gate,st:x.status,v:1};
       if(x.dep&&x.arr){const d=new Date(x.dep.replace(' ','T')),a=new Date(x.arr.replace(' ','T'));if(a>d){base.at=localAt(d);base.len=+((a-d)/3600e3).toFixed(2)}}}}}
    catch(er){progress('Flight lookup: '+er.message+'. Using the calendar text.');await sleep(1200)}}
   else if(no)fx={no};
-  if(fl)fctx.last={to:fl[1],t:+end};
+  if(!fl&&no&&why&&why!=='no confirmation number')continue; // someone else's flight we could not place
+  if(fl&&!why)fctx.last={to:fl[1],t:+end};
   if(fl){for(const k of fl){const v=AIR[k];usedAir[k]={n:k,city:v[1],lat:v[2],lon:v[3]}}
    const w=write({summary,place:AIR[fl[1]][1],start,len,allDay});
-   missions.push({...base,flight:fl,...(fx?{fx}:{}),type:'travel',icon:'plane',main:1,mono:'✈',title:w.type==='travel'?w.title:'Wheels Up',brief:`Wheels up to ${AIR[fl[1]][1]}. Clear security early, the gate closes 15 minutes before departure.`});continue}
+   missions.push({...base,flight:fl,...(fx?{fx}:{}),...(why?{other:1,why}:{}),type:'travel',icon:'plane',main:1,mono:'✈',title:w.type==='travel'?w.title:'Wheels Up',brief:`Wheels up to ${AIR[fl[1]][1]}. Clear security early, the gate closes 15 minutes before departure.`});continue}
   const loc=(e.location||'').trim();
   if(!loc||isVirtual(loc)){skipped++;continue}
   progress(`Finding places… ${n} of ${evs.length}`);
@@ -270,13 +285,19 @@ function ui(){
  set();
  const p=document.createElement('div');p.id='calp';p.setAttribute('role','dialog');p.setAttribute('aria-label','Calendar');
  document.getElementById('app').appendChild(p);
- const draw=()=>{const cals=S.get('gp-cal-list',[]),c=S.get('gp-cal',null),ai=S.get('gp-ai-on',false),hasKey=!!S.get('gp-ai-key','');
+ const draw=()=>{const cals=S.get('gp-cal-list',[]),c=S.get('gp-cal',null),fcals=S.get('gp-flt-cals',null),ov=S.get('gp-flt',{}),
+  left=(c&&c.missions||[]).filter(m=>m.flight&&!(m.id in ov?ov[m.id]:!m.other)),ai=S.get('gp-ai-on',false),hasKey=!!S.get('gp-ai-key','');
   p.innerHTML=`<div class="ch"><b>Calendar</b><button class="x" id="calX" aria-label="Close">✕</button></div>
   <div class="cs" role="radiogroup" aria-label="Missions from"><button id="calDemo" role="radio" aria-checked="${CAL.source==='demo'}">Demo missions</button><button id="calMine" role="radio" aria-checked="${CAL.source==='mine'}">My Google Calendar</button></div>
   ${CFG.googleClientId?`<button class="pri" id="calSync">${c?'Sync now':'Connect Google Calendar'}</button>
    <p class="cm">${c?'':'<b>Private preview:</b> only invited Google accounts can connect for now. Everyone else can explore the demo, which works exactly the same. '}Read only. Grand Plans never changes your calendar. Your events stay in this browser.${c?` Last sync ${ago(c.synced)}: ${c.missions.length} missions${c.skipped?`, ${c.skipped} events with no place were left off the map`:''}.`:''}</p>`
   :`<p class="cm">Connecting a calendar needs a Google client ID in config.js. Until then, the demo shows what it looks like.</p>`}
-  ${cals.length?`<fieldset class="cl"><legend>Calendars to read</legend>${cals.map(k=>`<label><input type="checkbox" value="${esc(k.id)}" ${k.on?'checked':''}><i style="background:${/^#[0-9a-f]{3,8}$/i.test(k.color||'')?k.color:'#888'}"></i>${esc(k.name)}</label>`).join('')}</fieldset>`:''}
+  ${cals.length?`<fieldset class="cl"><legend>Calendars to read</legend>${cals.map(k=>`<div class="clr"><label><input type="checkbox" value="${esc(k.id)}" ${k.on?'checked':''}><i style="background:${/^#[0-9a-f]{3,8}$/i.test(k.color||'')?k.color:'#888'}"></i>${esc(k.name)}</label><label class="cfl" title="Count flights from this calendar as yours"><input type="checkbox" data-fl="${esc(k.id)}" ${(fcals?fcals.includes(k.id):k.primary)?'checked':''}> my flights</label></div>`).join('')}</fieldset>`:''}
+  <fieldset class="cy"><legend>Your flights only</legend>
+   <p class="cm">A flight counts when it is on a calendar marked "my flights" and has a confirmation number or came from your Gmail. Add your name as it appears on tickets so trips booked for someone else are left out.</p>
+   <input id="calName" autocomplete="off" value="${esc(S.get('gp-my-name',''))}" placeholder="Your name on tickets (optional)" aria-label="Your name on tickets">
+   ${left.length?`<details><summary>${left.length} flight${left.length>1?'s':''} not counted</summary><ul>${left.map(m=>`<li><span><b>${esc(CAL.priv()?'Flight':m.orig)}</b> ${esc(m.at.slice(0,10))} · ${esc(m.flight.join(' → '))}<br><em>${esc(m.why||'you marked it not yours')}</em></span><button data-mine="${esc(m.id)}">I was on it</button></li>`).join('')}</ul></details>`:''}
+  </fieldset>
   <fieldset class="cw"><legend>Mission writer</legend>
    <label><input type="radio" name="cwr" value="0" ${ai?'':'checked'}> Built-in: instant and private</label>
    <label><input type="radio" name="cwr" value="1" ${ai?'checked':''}> Claude: richer titles and briefs</label>
@@ -295,7 +316,10 @@ function ui(){
   p.querySelector('#calMine').onclick=()=>{if(CAL.source==='mine')return;if(S.get('gp-cal',null)){S.set('gp-cal-mode','mine');location.reload()}else if(CFG.googleClientId)run();else st('Add a Google client ID first.')};
   const run=async()=>{const b=p.querySelector('#calSync');if(b)b.disabled=true;try{const d=await sync(st);st(`Loaded ${d.missions.length} missions. Opening your map…`);setTimeout(()=>location.reload(),600)}catch(e){st(e.message);if(b)b.disabled=false}};
   p.querySelector('#calSync')&&(p.querySelector('#calSync').onclick=run);
-  p.querySelectorAll('.cl input').forEach(i=>i.onchange=()=>{const on=[...p.querySelectorAll('.cl input:checked')].map(x=>x.value);S.set('gp-cals',on);st('Sync now to apply.')});
+  p.querySelectorAll('.cl input[data-fl]').forEach(i=>i.onchange=()=>{S.set('gp-flt-cals',[...p.querySelectorAll('.cl input[data-fl]:checked')].map(x=>x.dataset.fl));st('Sync now to apply.')});
+  p.querySelector('#calName').onchange=e=>{S.set('gp-my-name',e.target.value.trim());st('Sync now to apply.')};
+  p.querySelectorAll('[data-mine]').forEach(b=>b.onclick=()=>{const o=S.get('gp-flt',{});o[b.dataset.mine]=1;S.set('gp-flt',o);location.reload()});
+  p.querySelectorAll('.cl input:not([data-fl])').forEach(i=>i.onchange=()=>{const on=[...p.querySelectorAll('.cl input:not([data-fl]):checked')].map(x=>x.value);S.set('gp-cals',on);st('Sync now to apply.')});
   p.querySelectorAll('input[name=cwr]').forEach(i=>i.onchange=()=>{S.set('gp-ai-on',i.value==='1');p.querySelector('.ck').hidden=i.value!=='1'});
   const k=p.querySelector('#calKey');k.onchange=()=>{const v=k.value.trim();if(v){S.set('gp-ai-key',v);k.value='';k.placeholder='API key saved in this browser';st('Key saved in this browser.')}};
   p.querySelector('#calAi')&&(p.querySelector('#calAi').onclick=async e=>{e.target.disabled=true;const d=S.get('gp-cal',null);try{if(k.value.trim())k.onchange();await aiWrite(d,st);S.set('gp-cal',d);st('Done. Reloading your map…');setTimeout(()=>location.reload(),600)}catch(er){st('Claude could not write missions: '+er.message);e.target.disabled=false}});
