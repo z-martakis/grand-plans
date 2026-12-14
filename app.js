@@ -142,10 +142,11 @@ function bearing(p,q){const r=Math.PI/180,y=Math.sin((q[0]-p[0])*r)*Math.cos(q[1
 function flightData(){
  const fl=vis().filter(m=>m.flight),lines=[],planes=[];
  const ends=[];let selPts=null;
+ const hi=sel&&sel.flight?sel:(!sel&&dest&&dest.flight?dest:null); // highlighted flight
  for(const m of fl){const a=AP[m.flight[0]],b=AP[m.flight[1]],pts=gc(a,b);
-  lines.push({type:'Feature',properties:{id:m.id,sel:sel===m?1:0,done:status(m)==='done'?1:0},geometry:{type:'LineString',coordinates:pts}});
-  for(const p of [a,b])ends.push({type:'Feature',properties:{sel:sel===m?1:0},geometry:{type:'Point',coordinates:ll(p)}});
-  if(sel===m)selPts=pts}
+  lines.push({type:'Feature',properties:{id:m.id,sel:hi===m?1:0,done:status(m)==='done'?1:0},geometry:{type:'LineString',coordinates:pts}});
+  for(const p of [a,b])ends.push({type:'Feature',properties:{sel:hi===m?1:0},geometry:{type:'Point',coordinates:ll(p)}});
+  if(hi===m)selPts=pts}
  return {lines:{type:'FeatureCollection',features:lines},ends:{type:'FeatureCollection',features:ends},selPts}}
 // the selected flight gets a gradient trail and a plane gliding along it
 let flyAnim=0;
@@ -252,7 +253,7 @@ function close(){if(tab!=='map')return setTab('map');sel=null;$('#card').classLi
 function toggleDest(){if(!sel)return;const same=dest&&dest.lat===sel.lat&&dest.lon===sel.lon;dest=same?null:sel;
  if(dest){ // get the card out of the way and show the whole route, like a GPS
   sel=null;$('#card').classList.remove('on');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
-  render();syncKeys();routeBar();fitPts(dest.flight?gc(AP[dest.flight[0]],AP[dest.flight[1]]):gc(HOME,dest,24));
+  render();syncKeys();routeBar();fitRoute();
  }else{toast('Destination removed');routeBar();if(sel.poi){$('#cw').textContent='Set destination';drawPins()}else select(sel,false)}}
 function eta(d){if(dest&&dest.flight)return fmtH(dest.len)+' flight';const walk=d/3,drive=d/12+.08;return d<1.5?`${Math.max(1,Math.round(walk*60))} min walk`:drive<1?`${Math.round(drive*60)} min drive`:fmtH(d/45)+' drive'}
 function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');return}
@@ -260,7 +261,7 @@ function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');ret
  el.innerHTML=`<span class="ri">${ICONS.svg(ic)}</span><span class="rt"><small>Destination</small><b>${esc(name)}</b><span>${fmtMi(d)} · ${eta(d)}</span></span><button id="rd">Details</button><button id="rx" aria-label="Remove destination">✕</button>`;
  el.classList.add('on');
  $('#rd').onclick=()=>{dest.poi?(sel=dest,$('#card').classList.add('on'),place()):select(dest,false)};
- $('#rx').onclick=()=>{dest=null;routeBar();render();syncKeys();toast('Destination removed')}}
+ $('#route .rt').onclick=fitRoute;$('#route .rt').title='Show the whole route';$('#rx').onclick=()=>{dest=null;routeBar();render();syncKeys();toast('Destination removed')}}
 function syncKeys(){$('#kWay span').textContent=(sel&&dest===sel)||(!sel&&dest)?'Remove destination':'Set destination';$('#kWay').disabled=!sel&&!dest}
 function addMarker(){if(!ready)return;const c=map.getCenter();marks.push({lat:+c.lat.toFixed(5),lon:+c.lng.toFixed(5)});store.set('mm-marks',marks);toast('Marker added under the ring');drawPins()}
 function step(n){const v=vis();if(!v.length)return;const i=sel&&!sel.poi?v.indexOf(sel):-1;select(v[(i+n+v.length)%v.length],true);$('#m-'+sel.id)?.scrollIntoView({block:'nearest'})}
@@ -271,6 +272,20 @@ function flyTo(m){if(!ready)return;
  if(m.flight){const pts=gc(AP[m.flight[0]],AP[m.flight[1]]);return fitPts(pts)}
  const w=boxM().width;map.flyTo({center:ll(m),zoom:Math.max(map.getZoom(),14.5),padding:{left:0,top:120,right:w>620?240:0,bottom:0},speed:1.4,essential:true,...(RM()?{duration:0}:{})})}
 function fitPts(pts){if(!ready||!pts.length)return;let b=new maplibregl.LngLatBounds(pts[0],pts[0]);for(const p of pts)b.extend(p);map.fitBounds(b,{padding:pad(),maxZoom:13.5,duration:RM()?0:1600})}
+function routePts(){return dest.flight?gc(AP[dest.flight[0]],AP[dest.flight[1]],64):gc(HOME,dest,24)}
+// Frame the whole route, endpoint to endpoint, inside the part of the map that no overlay covers
+function routePad(){const b=boxM(),vis=el=>el&&el.offsetParent!==null&&getComputedStyle(el).opacity!=='0',r=el=>el.getBoundingClientRect();
+ let top=20,bottom=24,left=40,right=40;
+ for(const id of ['#tl','#tabs','#hud']){const el=$(id);if(vis(el))top=Math.max(top,r(el).bottom-b.top+16)}
+ top+=62; // pins and the "Destination" tag stand above their point
+ const rt=$('#route');if(rt.classList.contains('on'))bottom=Math.max(bottom,b.bottom-r(rt).top+28);
+ const k=$('#keys');if(vis(k))right=Math.max(right,b.right-r(k).left+16);
+ const fit=(a,c,size)=>{const s=a+c,max=size*.6;return s>max?[a*max/s,c*max/s]:[a,c]};
+ [top,bottom]=fit(top,bottom,b.height);[left,right]=fit(left,right,b.width);
+ return{top:Math.round(top),bottom:Math.round(bottom),left:Math.round(left),right:Math.round(right)}}
+function fitRoute(){if(!ready||!dest)return;const pts=routePts().map(p=>Array.isArray(p)?p:[p.lon,p.lat]);
+ let b=new maplibregl.LngLatBounds(pts[0],pts[0]);for(const p of pts)b.extend(p);
+ map.stop();map.fitBounds(b,{padding:routePad(),maxZoom:16,bearing:map.getBearing(),pitch:map.getPitch(),duration:RM()?0:1400,essential:true})}
 function fitVisible(){const v=vis();if(!v.length)return;const pts=[ll(HOME)];for(const m of v){pts.push(ll(m));if(m.flight)pts.push(ll(AP[m.flight[1]]))}fitPts(pts)}
 function toggleIdx(){$('#app').classList.toggle('closed');setTimeout(()=>{map?.resize();place()},320)}
 function toggleView(){if(!ready)return;pitched=!pitched;map.easeTo({pitch:pitched?55:0,bearing:pitched?-17:0,duration:RM()?0:800});$('#kView span').textContent=pitched?'2D view':'3D view'}
