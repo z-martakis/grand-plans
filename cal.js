@@ -12,7 +12,7 @@ const GAPI='https://www.googleapis.com/calendar/v3';
 const MODEL='claude-opus-5-5';
 const SDK_URL='https://esm.sh/@anthropic-ai/sdk@1.20.0';
 const TYPES=['date','work','fit','social','travel'];
-const PARSER=3,BUILD='Dec 14 · flights v3 (flight numbers)'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
+const PARSER=4,BUILD='Dec 14 · v4 (full years)'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
 
 /* ---------- swap in your missions (before app.js reads MM) ---------- */
 const cache=S.get('gp-cal',null);
@@ -102,7 +102,8 @@ function airCodes(txt,strongOnly){const out=[];const add=c=>{c=c.toUpperCase();i
  for(const m of txt.matchAll(/\b(?:from|depart\w*|leaving|arriv\w*|to)\s+([A-Z]{3})\b/g))add(m[1]);
  if(!strongOnly)for(const m of txt.matchAll(/\b([A-Z]{3})\b/g))if(AIR[m[1]]&&AIR[m[1]][4]>=3)add(m[1]);
  return out}
-function cityAir(name){const c=name.trim().toLowerCase().replace(/^(new york city|nyc)$/,'new york');return AIR[name.trim().toUpperCase()]&&!NOTAIR.has(name.trim().toUpperCase())?name.trim().toUpperCase():AIRCITY[c]||null}
+const ALIAS={la:'LAX','los angeles':'LAX',nyc:'JFK','new york city':'JFK',sf:'SFO','san francisco':'SFO',dc:'DCA','washington dc':'DCA','washington':'DCA',vegas:'LAS','las vegas':'LAS',indy:'IND',chi:'ORD',chicago:'ORD',philly:'PHL',nola:'MSY','new orleans':'MSY',atl:'ATL',miami:'MIA',dallas:'DFW',houston:'IAH',boston:'BOS',seattle:'SEA',denver:'DEN',phoenix:'PHX',orlando:'MCO',tampa:'TPA','fort lauderdale':'FLL','ft lauderdale':'FLL','san diego':'SAN',austin:'AUS',nashville:'BNA',london:'LHR',paris:'CDG',tokyo:'HND',rome:'FCO',lisbon:'LIS',barcelona:'BCN',cancun:'CUN','puerto rico':'SJU','san juan':'SJU',hawaii:'HNL',honolulu:'HNL',maui:'OGG'};
+function cityAir(name){name=name.split(',')[0];const c=name.trim().toLowerCase().replace(/[.]/g,'');if(ALIAS[c]&&AIR[ALIAS[c]])return ALIAS[c];return AIR[name.trim().toUpperCase()]&&!NOTAIR.has(name.trim().toUpperCase())?name.trim().toUpperCase():AIRCITY[c]||null}
 function homeAir(home){const k=S.get('gp-home-air','');if(AIR[k])return k;
  let best=null,bd=1e9;for(const [c,v] of Object.entries(AIR)){if(v[4]<3)continue;const d=miles(home,{lat:v[2],lon:v[3]});if(d<bd){bd=d;best=c}}
  if(best&&AIR[best][1]==='New York'&&AIR.JFK)return 'JFK';return best}
@@ -110,7 +111,7 @@ function flightOf(ev,ctx){
  if(!/\bflight\b|\bfly(ing)? to\b|✈|\b(airlines?|airways)\b|\b[A-Z][A-Z0-9]\s?\d{2,4}\b/i.test(ev.summary))return null;
  const loc=ev.location||'',desc=(ev.description||'').slice(0,3000);
  // destination: "to Tampa" or "to TPA" in the title wins
- let to=null,from=null;const m=ev.summary.match(/\bto\s+([A-Za-zÀ-ÿ .'-]+?)(\s*\(|\s+on\b|\s+at\b|\s*[-–—|]|$)/i);if(m)to=cityAir(m[1]);
+ let to=null,from=null;const m=ev.summary.match(/\bto\s+([A-Za-zÀ-ÿ .'-]+?)(\s*\(|\s*,|\s+on\b|\s+at\b|\s+for\b|\s*[-–—|]|$)/i);if(m)to=cityAir(m[1]);
  const strong=[...airCodes(ev.summary,false),...airCodes(loc,false),...airCodes(desc,true)].filter((c,i,a)=>a.indexOf(c)===i);
  if(!to&&/^[A-Z]{3}$/.test(loc.trim().split(/\s+/).pop()||'')&&strong.length>=2)to=strong[1];
  from=strong.find(c=>c!==to)||null;
@@ -182,7 +183,7 @@ async function listEvents(calId,from,to){const out=[];let pageToken='';
 /* ---------- sync: events -> missions ---------- */
 async function sync(progress){
  const home=S.get('mm-me',null)||MM.home,now=new Date();
- const from=new Date(now.getFullYear(),now.getMonth(),now.getDate()-30),to=new Date(now.getFullYear()+1,now.getMonth()+1,1);
+ const from=new Date(now.getFullYear(),0,1),to=new Date(now.getFullYear()+2,0,1); // this year and next, January to December
  progress('Signing in to Google…');await getToken();S.set('gp-consented',true);
  progress('Reading your calendars…');
  let cals=await listCalendars();const saved=S.get('gp-cals',null);if(saved)cals=cals.map(c=>({...c,on:saved.includes(c.id)}));S.set('gp-cal-list',cals);
@@ -263,7 +264,7 @@ async function aiWrite(data,progress){
 function ui(){
  const note=document.getElementById('note');if(!note)return;
  const set=()=>{note.innerHTML=CAL.source==='mine'
-  ?`<span><b>Your Google Calendar</b> · synced ${ago(CAL.synced)}${CAL.stale?'<br><em class="stale">Flights and places read better now. Sync to update.</em>':''}</span><button id="calGo" type="button">Calendar</button>`
+  ?`<span><b>Your Google Calendar</b> · synced ${ago(CAL.synced)}${CAL.stale?'<br><em class="stale">Your whole year can load now. Sync to update.</em>':''}</span><button id="calGo" type="button">Calendar</button>`
   :`<span><b>You're viewing demo missions.</b> The names and plans are made up; the map, places and routes are real.</span><button id="calGo" type="button">Connect a calendar</button>`;
   note.querySelector('#calGo').onclick=()=>toggle(true)};
  set();
@@ -287,7 +288,7 @@ function ui(){
   <label class="ca">Home airport <input id="calAir" maxlength="3" autocomplete="off" value="${esc(S.get('gp-home-air',''))}" placeholder="Auto" aria-label="Home airport code"></label>
   <label class="cp"><input type="checkbox" id="calPriv" ${CAL.priv()?'checked':''}> Recording mode: hide real event names and links</label>
   ${c?'<button class="dz" id="calClear">Disconnect and clear my events</button>':''}
-  <p class="cm cst" aria-live="polite">${CAL.stale?'Grand Plans reads flights better now. Click Sync now to update your missions.':''}</p><p class="cm cv">Build ${BUILD}</p>`;
+  <p class="cm cst" aria-live="polite">${CAL.stale?'Grand Plans now reads your whole year. Click Sync now to update your missions.':''}</p><p class="cm cv">Build ${BUILD}</p>`;
   const st=t=>{p.querySelector('.cst').textContent=t||''};
   p.querySelector('#calX').onclick=()=>toggle(false);
   p.querySelector('#calDemo').onclick=()=>{if(CAL.source==='demo')return;S.set('gp-cal-mode','demo');location.reload()};

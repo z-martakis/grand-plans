@@ -669,47 +669,96 @@ let pT;function passed(m){let el=$('#passed');if(!el){el=document.createElement(
 /* ---------- replay intro and year in review ---------- */
 function replayIntro(){if(!ready||$('#intro'))return;toggleYir(false);if(dest)$('#rx')?.click();close();introShow();intro(()=>{fitVisible()})}
 const SHARE_ORDER=['date','travel','work','social','fit']; // adjacent colors checked for color-blind separation
-function toggleYir(on){const old=$('#yir');on=on??!old;if(!on){if(old){old.classList.add('out');setTimeout(()=>old.remove(),RM()?0:300)}return}if(old)return;
- const L=ALL,first=L[0]?.start,last=L[L.length-1]?.start;
+const PERSONA={date:['The Romantic','Date night is a lifestyle.'],work:['The Closer','Meetings fear you.'],fit:['The Athlete','Rest days are a myth.'],social:['The Connector','Every plan has a crew.'],travel:['The Jet Setter','Your home is the gate.']};
+const yrs=()=>[...new Set(ALL.map(m=>m.start.getFullYear()))].sort();
+let yirYear=null;
+function yirStats(y){
+ const L=y?ALL.filter(m=>m.start.getFullYear()===y):ALL,first=L[0]?.start,last=L[L.length-1]?.start;
  const fl=L.filter(m=>m.flight),air=fl.reduce((s,m)=>s+miles(AP[m.flight[0]],AP[m.flight[1]]),0);
  const cityN={};for(const m of L){const c=m.flight?AP[m.flight[1]].city:m.city;if(c)cityN[c]=(cityN[c]||0)+1}
  const cities=Object.entries(cityN).sort((a,b)=>b[1]-a[1]);
  const hrs=L.filter(m=>!m.flight).reduce((s,m)=>s+m.len,0),done=L.filter(m=>status(m)==='done').length,story=L.filter(m=>m.main).length;
- const months=[];if(first){let d=new Date(first.getFullYear(),first.getMonth(),1);while(d<=last&&months.length<14){const n=L.filter(m=>m.start.getFullYear()===d.getFullYear()&&m.start.getMonth()===d.getMonth()).length;months.push([d,n]);d=new Date(d.getFullYear(),d.getMonth()+1,1)}}
+ const months=[];if(y)for(let i=0;i<12;i++){const d=new Date(y,i,1);months.push([d,L.filter(m=>m.start.getMonth()===i).length])}
+  else if(first){let d=new Date(first.getFullYear(),first.getMonth(),1);while(d<=last&&months.length<24){const n=L.filter(m=>m.start.getFullYear()===d.getFullYear()&&m.start.getMonth()===d.getMonth()).length;months.push([d,n]);d=new Date(d.getFullYear(),d.getMonth()+1,1)}}
  const mx=Math.max(1,...months.map(x=>x[1])),busy=months.reduce((a,b)=>b[1]>a[1]?b:a,[null,0]);
  const typeN=SHARE_ORDER.map(k=>[k,L.filter(m=>m.type===k).length]).filter(x=>x[1]);
+ const top=[...typeN].sort((a,b)=>b[1]-a[1])[0];
  const spot={};for(const m of L)if(!m.flight&&m.place)spot[m.place]=(spot[m.place]||0)+1;const fav=Object.entries(spot).sort((a,b)=>b[1]-a[1])[0];
  let far=null,fd=0;for(const m of L){const p=m.flight?AP[m.flight[1]]:m,d=miles(HOME,p);if(d>fd){fd=d;far=m}}
  const fcity=far?(far.flight?AP[far.flight[1]].city:far.city||far.place):'';
- const dates=L.filter(m=>m.type==='date').length;
- const mo=d=>d.toLocaleDateString([], {month:'short'}),yr=d=>d.toLocaleDateString([], {month:'long',year:'numeric'});
+ return {y,L,first,last,fl,air,cities,hrs,done,story,months,mx,busy,typeN,top,fav,far,fd,fcity,dates:L.filter(m=>m.type==='date').length};
+}
+const moS=d=>d.toLocaleDateString([], {month:'short'}),yrL=d=>d.toLocaleDateString([], {month:'long',year:'numeric'}),moL=d=>d.toLocaleDateString([], {month:'long'});
+function countUp(el){const nums=[...el.querySelectorAll('[data-n]')];if(RM()){nums.forEach(b=>b.textContent=(+b.dataset.n).toLocaleString());return}
+ const t0=performance.now(),step=t=>{const f=Math.min(1,(t-t0)/1400),e=1-Math.pow(1-f,3);for(const b of nums)b.textContent=Math.round(+b.dataset.n*e).toLocaleString();if(f<1&&el.isConnected)requestAnimationFrame(step)};requestAnimationFrame(step)}
+function yirBody(S){const {L}=S,lab=S.y?String(S.y):'All years';
+ if(!L.length)return `<div class="yempty"><b>No missions in ${lab} yet.</b><span>Pick another year above.</span></div>`;
+ return `<div class="yhero">
+   <div><b data-n="${L.length}">0</b><span>missions · ${S.story} story</span></div>
+   <div><b data-n="${Math.round(S.air)}">0</b><span>miles flown · ${S.fl.length} flight${S.fl.length===1?'':'s'}</span></div>
+   <div><b data-n="${S.cities.length}">0</b><span>cit${S.cities.length===1?'y':'ies'}</span></div>
+   <div><b data-n="${Math.round(S.hrs)}">0</b><span>hours of plans</span></div></div>
+  <div class="ygrid">
+   <section><h3>Missions by month</h3><div class="ymon" role="img" aria-label="${esc(S.months.map(([d,n])=>moS(d)+' '+n).join(', '))}">${S.months.map(([d,n])=>`<div class="yb" title="${esc(yrL(d))}: ${n} mission${n===1?'':'s'}"><em>${n===S.busy[1]&&n?n:''}</em><i style="--h:${n/S.mx}"></i><span>${S.months.length>12?moS(d)[0]:moS(d)}</span></div>`).join('')}</div>
+    <p class="ysub">${S.busy[0]&&S.busy[1]?`Busiest month: <b>${esc(yrL(S.busy[0]))}</b>, ${S.busy[1]} missions`:''}</p></section>
+   <section><h3>Mission mix</h3><div class="yshare">${S.typeN.map(([k,n])=>`<i style="--c:${TYPES[k].c};flex:${n}" title="${TYPES[k].n}: ${n}"></i>`).join('')}</div>
+    <ul class="ylg">${S.typeN.map(([k,n])=>`<li style="--c:${TYPES[k].c}"><i></i>${TYPES[k].n}<b>${n}</b><span>${Math.round(100*n/L.length)}%</span></li>`).join('')}</ul></section></div>
+  <ul class="yfacts">
+   ${S.fav?`<li><small>Favorite spot</small><b>${esc(S.fav[0])}</b><span>${S.fav[1]} visit${S.fav[1]===1?'':'s'}</span></li>`:''}
+   ${S.far?`<li><small>Farthest mission</small><b>${esc(S.fcity)}</b><span>${fmtMi(S.fd)} from home</span></li>`:''}
+   ${S.cities[0]?`<li><small>Top cities</small><b>${S.cities.slice(0,3).map(c=>esc(c[0])).join(' · ')}</b><span>${S.cities.length} in all</span></li>`:''}
+   <li><small>Date nights</small><b>${S.dates}</b><span>${S.done} mission${S.done===1?'':'s'} complete so far</span></li></ul>`}
+function toggleYir(on){const old=$('#yir');on=on??!old;if(!on){if(old){old.classList.add('out');setTimeout(()=>old.remove(),RM()?0:300)}return}if(old)return;
+ const Y=yrs();if(yirYear===null||(yirYear&&!Y.includes(yirYear)))yirYear=Y.includes(now.getFullYear())?now.getFullYear():(Y[0]??0);
  const el=document.createElement('div');el.id='yir';el.setAttribute('role','dialog');el.setAttribute('aria-label','Year in review');
  el.innerHTML=`<div class="yw">
-  <div class="yh"><div><small>${window.CAL&&CAL.source==='mine'?'My':'A'} year in missions</small><h2>Year in review</h2><p>${first?`${yr(first)} to ${yr(last)}`:'No missions yet'}</p></div><button class="x" id="yX" aria-label="Close">✕</button></div>
-  <div class="yhero">
-   <div><b data-n="${L.length}">0</b><span>missions · ${story} story</span></div>
-   <div><b data-n="${Math.round(air)}">0</b><span>miles flown · ${fl.length} flight${fl.length===1?'':'s'}</span></div>
-   <div><b data-n="${cities.length}">0</b><span>cit${cities.length===1?'y':'ies'}</span></div>
-   <div><b data-n="${Math.round(hrs)}">0</b><span>hours of plans</span></div>
-  </div>
-  <div class="ygrid">
-   <section><h3>Missions by month</h3><div class="ymon" role="img" aria-label="${esc(months.map(([d,n])=>mo(d)+' '+n).join(', '))}">${months.map(([d,n])=>`<div class="yb" title="${esc(yr(d))}: ${n} mission${n===1?'':'s'}"><em>${n===busy[1]&&n?n:''}</em><i style="--h:${n/mx}"></i><span>${mo(d)}</span></div>`).join('')}</div>
-    <p class="ysub">${busy[0]?`Busiest month: <b>${esc(yr(busy[0]))}</b>, ${busy[1]} missions`:''}</p></section>
-   <section><h3>Mission mix</h3><div class="yshare">${typeN.map(([k,n])=>`<i style="--c:${TYPES[k].c};flex:${n}" title="${TYPES[k].n}: ${n}"></i>`).join('')}</div>
-    <ul class="ylg">${typeN.map(([k,n])=>`<li style="--c:${TYPES[k].c}"><i></i>${TYPES[k].n}<b>${n}</b><span>${Math.round(100*n/L.length)}%</span></li>`).join('')}</ul></section>
-  </div>
-  <ul class="yfacts">
-   ${fav?`<li><small>Favorite spot</small><b>${esc(fav[0])}</b><span>${fav[1]} visit${fav[1]===1?'':'s'}</span></li>`:''}
-   ${far?`<li><small>Farthest mission</small><b>${esc(fcity)}</b><span>${fmtMi(fd)} from home</span></li>`:''}
-   ${cities[0]?`<li><small>Top cities</small><b>${cities.slice(0,3).map(c=>esc(c[0])).join(' · ')}</b><span>${cities.length} in all</span></li>`:''}
-   <li><small>Date nights</small><b>${dates}</b><span>${done} mission${done===1?'':'s'} complete so far</span></li>
-  </ul>
-  <div class="yact"><button id="yIntro">Replay intro <kbd>P</kbd></button><button id="yDone">Back to the map <kbd>Esc</kbd></button></div></div>`;
+  <div class="yh"><div><small>${window.CAL&&CAL.source==='mine'?'My':'A'} year in missions</small><h2>Year in review</h2>
+   <div class="yyrs" role="tablist" aria-label="Year">${Y.map(y=>`<button role="tab" data-y="${y}">${y}</button>`).join('')}${Y.length>1?'<button role="tab" data-y="0">All</button>':''}</div></div><button class="x" id="yX" aria-label="Close">✕</button></div>
+  <div class="yb-body"></div>
+  <div class="yact"><button id="yIntro">Replay intro <kbd>P</kbd></button><button id="yPlay">▶ Play my year</button><button id="yDone">Back to the map <kbd>Esc</kbd></button></div></div>`;
  document.body.appendChild(el);
- el.addEventListener('click',e=>{if(e.target===el||e.target.closest('#yX,#yDone'))toggleYir(false);else if(e.target.closest('#yIntro'))replayIntro()});
- requestAnimationFrame(()=>el.classList.add('on'));$('#yX').focus();
- const nums=[...el.querySelectorAll('[data-n]')];if(RM()){nums.forEach(b=>b.textContent=(+b.dataset.n).toLocaleString());return}
- const t0=performance.now(),step=t=>{const f=Math.min(1,(t-t0)/1400),e=1-Math.pow(1-f,3);for(const b of nums)b.textContent=Math.round(+b.dataset.n*e).toLocaleString();if(f<1&&el.isConnected)requestAnimationFrame(step)};requestAnimationFrame(step)}
+ const show=y=>{yirYear=y;el.querySelectorAll('.yyrs button').forEach(b=>b.setAttribute('aria-selected',+b.dataset.y===y));const S=yirStats(y);const body=el.querySelector('.yb-body');body.innerHTML=yirBody(S);countUp(body);el.querySelector('#yPlay').disabled=!S.L.length};
+ el.addEventListener('click',e=>{const yb=e.target.closest('.yyrs button');if(yb)return show(+yb.dataset.y);
+  if(e.target===el||e.target.closest('#yX,#yDone'))toggleYir(false);else if(e.target.closest('#yIntro'))replayIntro();else if(e.target.closest('#yPlay'))wrapped(yirYear)});
+ show(yirYear);requestAnimationFrame(()=>el.classList.add('on'));$('#yX').focus()}
+
+/* ---------- Wrapped: story slides for one year ---------- */
+function wrapped(y){const S=yirStats(y);if(!S.L.length)return;const lab=y?String(y):'My years';
+ const P=S.top?PERSONA[S.top[0]]:null,c0=S.top?TYPES[S.top[0]].c:'#ff4f9a';
+ const slides=[
+  {c:'#ff4f9a',h:`<small>${lab}</small><h2>Your year<br>in missions</h2><p>Let's look back at everything you planned.</p>`},
+  {c:'#a48bff',h:`<small>You took on</small><b class="huge" data-n="${S.L.length}">0</b><h2>missions</h2><p>${S.story} story missions. ${S.done} complete so far.</p>`},
+  ...(S.fl.length?[{c:'#4aa8ff',h:`<small>You flew</small><b class="huge" data-n="${Math.round(S.air)}">0</b><h2>miles</h2><p>${S.fl.length} flight${S.fl.length===1?'':'s'}. That's ${(S.air/24901).toFixed(S.air>24901?1:2)} times around the Earth.</p>`}]:[]),
+  {c:'#19c2a8',h:`<small>Your top cities</small><ol class="wl">${S.cities.slice(0,5).map(([n,k],i)=>`<li style="--i:${i}"><b>${i+1}</b>${esc(n)}<span>${k}</span></li>`).join('')}</ol>`},
+  ...(S.busy[0]&&S.busy[1]?[{c:'#ffb020',h:`<small>Your busiest month</small><h2>${esc(moL(S.busy[0]))}</h2><div class="wmon">${S.months.map(([d,n])=>`<i class="${d===S.busy[0]?'on':''}" style="--h:${n/S.mx}" title="${esc(moS(d))}: ${n}"></i>`).join('')}</div><p>${S.busy[1]} missions in one month.</p>`}]:[]),
+  ...(S.fav?[{c:'#ff8a3d',h:`<small>Your favorite spot</small><h2>${esc(S.fav[0])}</h2><p>You went ${S.fav[1]} time${S.fav[1]===1?'':'s'}.</p>`}]:[]),
+  ...(P?[{c:c0,h:`<small>Your mission type</small><h2>${P[0]}</h2><p>${P[1]} ${Math.round(100*S.top[1]/S.L.length)}% of your missions were ${TYPES[S.top[0]].n.toLowerCase()}.</p>`}]:[]),
+  {c:'#ff4f9a',fin:1,h:`<div class="wcard"><small>Grand Plans · ${lab}</small><h2>${P?P[0]:'My year'}</h2><ul><li><b>${S.L.length.toLocaleString()}</b>missions</li><li><b>${Math.round(S.air).toLocaleString()}</b>miles flown</li><li><b>${S.cities.length}</b>cities</li><li><b>${S.busy[0]?esc(moS(S.busy[0])):'-'}</b>busiest month</li></ul>${S.cities[0]?`<p>Top city: <b>${esc(S.cities[0][0])}</b></p>`:''}</div><div class="wact"><button id="wSave">Save image</button><button id="wShare">Share link</button><button id="wAgain">Watch again</button></div>`}];
+ const el=document.createElement('div');el.id='wrap';el.setAttribute('role','dialog');el.setAttribute('aria-label',lab+' wrapped');
+ el.innerHTML=`<div class="wbars">${slides.map(()=>'<i><u></u></i>').join('')}</div><button class="x" id="wX" aria-label="Close">✕</button><div class="wslide"></div><button class="wnav wp" aria-label="Previous"></button><button class="wnav wn" aria-label="Next"></button>`;
+ document.body.appendChild(el);let i=-1,tm=0;const DUR=5200;
+ const go=n=>{clearTimeout(tm);i=Math.max(0,Math.min(slides.length-1,n));const s=slides[i],box=el.querySelector('.wslide');
+  el.style.setProperty('--wc',s.c);box.innerHTML=`<div class="ws${s.fin?' fin':''}">${s.h}</div>`;countUp(box);
+  el.querySelectorAll('.wbars i').forEach((b,k)=>{b.className=k<i?'d':k===i?'a':'';b.style.setProperty('--dur',DUR+'ms')});
+  if(s.fin){el.querySelector('#wSave').onclick=()=>saveCard(S,lab,P);el.querySelector('#wShare').onclick=()=>{const u=location.origin+location.pathname;(navigator.share?navigator.share({title:'Grand Plans',text:'My calendar, as an open-world map',url:u}):navigator.clipboard.writeText(u).then(()=>toast('Link copied'))).catch(()=>{})};el.querySelector('#wAgain').onclick=()=>go(0)}
+  else if(!RM())tm=setTimeout(()=>go(i+1),DUR)};
+ const end=()=>{clearTimeout(tm);removeEventListener('keydown',key,true);el.remove()};
+ const key=e=>{if(e.key==='Escape'){e.stopPropagation();e.preventDefault();end()}else if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();e.stopPropagation();go(i+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();go(i-1)}else e.stopPropagation()};
+ addEventListener('keydown',key,true);
+ el.addEventListener('click',e=>{if(e.target.closest('#wX'))end();else if(e.target.closest('.wn'))go(i+1);else if(e.target.closest('.wp'))go(i-1)});
+ go(0)}
+function saveCard(S,lab,P){const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+ const gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#2a1240');gr.addColorStop(.55,'#1a1e2a');gr.addColorStop(1,'#0e3a4a');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ g.fillStyle='#ff4f9a';g.fillRect(0,0,W,14);
+ const T=(t,x,y,f,c,al='left')=>{g.font=f;g.fillStyle=c;g.textAlign=al;g.fillText(t,x,y)};
+ const BC='"Barlow Condensed", Impact, sans-serif',B='Barlow, Arial, sans-serif';
+ T(('GRAND PLANS · '+lab).toUpperCase(),90,140,'600 34px '+B,'#ff8fc0');
+ {const t=(P?P[0]:'My year').toUpperCase();let fs=124;g.font='700 '+fs+'px '+BC;while(g.measureText(t).width>W-180&&fs>56){fs-=4;g.font='700 '+fs+'px '+BC}T(t,90,260,'700 '+fs+'px '+BC,'#fff')}
+ const st=[[S.L.length.toLocaleString(),'missions'],[Math.round(S.air).toLocaleString(),'miles flown'],[String(S.cities.length),'cities'],[S.busy[0]?moL(S.busy[0]):'-','busiest month']];
+ st.forEach(([v,l],k)=>{const x=90+(k%2)*470,y=470+Math.floor(k/2)*260;T(v,x,y,'700 130px '+BC,'#fff');T(l.toUpperCase(),x,y+56,'600 32px '+B,'#a9b0c2')});
+ if(S.cities.length){T('TOP CITIES',90,1010,'600 30px '+B,'#a9b0c2');S.cities.slice(0,3).forEach(([n],k)=>T(`${k+1}  ${n}`,90,1070+k*58,'700 48px '+BC,'#fff'))}
+ T('z-martakis.github.io/grand-plans',W-90,H-70,'600 28px '+B,'#a9b0c2','right');
+ const a=document.createElement('a');a.download=`grand-plans-${lab.replace(/\s+/g,'-').toLowerCase()}.png`;a.href=cv.toDataURL('image/png');a.click()}
 $('#kYir').onclick=()=>toggleYir();$('#kIntro').onclick=()=>replayIntro();
 
 /* ---------- how to play ---------- */
