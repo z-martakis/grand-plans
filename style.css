@@ -476,3 +476,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #wrap .wact #wSave{background:#fff;color:var(--dark)}
 @keyframes wIn{from{opacity:0;transform:translateY(24px) scale(.97)}}
 @media (prefers-reduced-motion:reduce){#wrap .ws,#wrap .wl li,#wrap .wmon i{animation:none}#wrap .wbars i.a u{animation:none;width:100%}}
+#yir .yhr{display:flex;align-items:center;gap:10px}
+#yir .yplay{min-height:52px;padding:0 22px;border-radius:999px;background:linear-gradient(90deg,#ff4f9a,#a48bff);color:#fff;font:700 22px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em;box-shadow:0 8px 24px rgba(255,79,154,.35)}
+#yir .yplay:disabled{opacity:.4}
+#keys button.hot span{color:#ff8fc0}
+@media (max-width:760px){#yir .yh{flex-wrap:wrap;gap:12px}#yir .yhr{order:-1;width:100%;justify-content:space-between}#yir .yplay{min-height:44px;font-size:18px}#keys #kWrap{background:linear-gradient(90deg,#ff4f9a,#a48bff)}#keys #kWrap span{color:#fff}}

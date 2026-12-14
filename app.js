@@ -446,7 +446,7 @@ $('#kMk').onclick=addMarker;$('#kNet').onclick=()=>{netAuto=false;setNet(!netOn)
 addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')){if(e.key==='Escape')e.target.blur();return}
  const k=e.key;
  if(k==='/'){e.preventDefault();if($('#app').classList.contains('closed'))toggleIdx();$('#q').focus()}
- else if(k==='Escape'){if($('#help'))toggleHelp(false);else if($('#yir'))toggleYir(false);else if($('#locp').classList.contains('on'))toggleLoc(false);else close()}else if(k==='?')toggleHelp();else if(k==='y'||k==='Y')toggleYir();else if(k==='p'||k==='P')replayIntro();else if(k==='l'||k==='L')toggleLoc();else if(k==='t'||k==='T'){netAuto=false;setNet(!netOn)}else if(/^[1-5]$/.test(k)&&dest&&!dest.flight){const m=modesFor()[+k-1];if(m)setMode(m)}else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
+ else if(k==='Escape'){if($('#help'))toggleHelp(false);else if($('#yir'))toggleYir(false);else if($('#locp').classList.contains('on'))toggleLoc(false);else close()}else if(k==='?')toggleHelp();else if(k==='y'||k==='Y')toggleYir();else if(k==='w'||k==='W'){if(!$('#wrap'))wrapped(yirYear??(yrs().includes(now.getFullYear())?now.getFullYear():0))}else if(k==='p'||k==='P')replayIntro();else if(k==='l'||k==='L')toggleLoc();else if(k==='t'||k==='T'){netAuto=false;setNet(!netOn)}else if(/^[1-5]$/.test(k)&&dest&&!dest.flight){const m=modesFor()[+k-1];if(m)setMode(m)}else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
  else if(k==='q'||k==='Q')setTab(TABS[(TABS.indexOf(tab)+2)%3]);else if(k==='e'||k==='E')setTab(TABS[(TABS.indexOf(tab)+1)%3]);
  else if(k==='ArrowDown'){e.preventDefault();step(1)}else if(k==='ArrowUp'){e.preventDefault();step(-1)}
  else if(k==='Enter'&&(sel||dest)&&!e.target.closest('button'))$('#kWay').click()});
@@ -713,9 +713,9 @@ function toggleYir(on){const old=$('#yir');on=on??!old;if(!on){if(old){old.class
  const el=document.createElement('div');el.id='yir';el.setAttribute('role','dialog');el.setAttribute('aria-label','Year in review');
  el.innerHTML=`<div class="yw">
   <div class="yh"><div><small>${window.CAL&&CAL.source==='mine'?'My':'A'} year in missions</small><h2>Year in review</h2>
-   <div class="yyrs" role="tablist" aria-label="Year">${Y.map(y=>`<button role="tab" data-y="${y}">${y}</button>`).join('')}${Y.length>1?'<button role="tab" data-y="0">All</button>':''}</div></div><button class="x" id="yX" aria-label="Close">✕</button></div>
+   <div class="yyrs" role="tablist" aria-label="Year">${Y.map(y=>`<button role="tab" data-y="${y}">${y}</button>`).join('')}${Y.length>1?'<button role="tab" data-y="0">All</button>':''}</div></div><div class="yhr"><button id="yPlay" class="yplay">▶ Play my year</button><button class="x" id="yX" aria-label="Close">✕</button></div></div>
   <div class="yb-body"></div>
-  <div class="yact"><button id="yIntro">Replay intro <kbd>P</kbd></button><button id="yPlay">▶ Play my year</button><button id="yDone">Back to the map <kbd>Esc</kbd></button></div></div>`;
+  <div class="yact"><button id="yIntro">Replay intro <kbd>P</kbd></button><button id="yDone">Back to the map <kbd>Esc</kbd></button></div></div>`;
  document.body.appendChild(el);
  const show=y=>{yirYear=y;el.querySelectorAll('.yyrs button').forEach(b=>b.setAttribute('aria-selected',+b.dataset.y===y));const S=yirStats(y);const body=el.querySelector('.yb-body');body.innerHTML=yirBody(S);countUp(body);el.querySelector('#yPlay').disabled=!S.L.length};
  el.addEventListener('click',e=>{const yb=e.target.closest('.yyrs button');if(yb)return show(+yb.dataset.y);
@@ -759,7 +759,7 @@ function saveCard(S,lab,P){const W=1080,H=1350,cv=document.createElement('canvas
  if(S.cities.length){T('TOP CITIES',90,1010,'600 30px '+B,'#a9b0c2');S.cities.slice(0,3).forEach(([n],k)=>T(`${k+1}  ${n}`,90,1070+k*58,'700 48px '+BC,'#fff'))}
  T('z-martakis.github.io/grand-plans',W-90,H-70,'600 28px '+B,'#a9b0c2','right');
  const a=document.createElement('a');a.download=`grand-plans-${lab.replace(/\s+/g,'-').toLowerCase()}.png`;a.href=cv.toDataURL('image/png');a.click()}
-$('#kYir').onclick=()=>toggleYir();$('#kIntro').onclick=()=>replayIntro();
+$('#kYir').onclick=()=>toggleYir();$('#kWrap').onclick=()=>wrapped(yirYear??(yrs().includes(now.getFullYear())?now.getFullYear():0));$('#kIntro').onclick=()=>replayIntro();
 
 /* ---------- how to play ---------- */
 function toggleHelp(on){const old=$('#help');on=on??!old;if(!on){if(old){old.remove();store.set('gp-howto',1)}return}if(old)return;
