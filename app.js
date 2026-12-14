@@ -528,6 +528,12 @@ function addTransitLayers(){
  const empty={type:'FeatureCollection',features:[]},before='dest-case';
  map.addSource('net',{type:'geojson',data:empty});map.addSource('net-st',{type:'geojson',data:empty});map.addSource('trip',{type:'geojson',data:empty});map.addSource('trip-st',{type:'geojson',data:empty});
  const vis={visibility:'none'};
+ // every other city: rail, subway, light rail and tram lines and their stations straight from the map tiles
+ const WSUB=['subway','light_rail','tram','monorail','rail','narrow_gauge','funicular'],WC=['match',['get','subclass'],'subway','#2f6fe0','light_rail','#19a38a','tram','#19a38a','monorail','#19a38a','funicular','#19a38a','#e8743b'];
+ map.addLayer({id:'wnet-case',type:'line',source:'omt','source-layer':'transportation',minzoom:8,filter:['all',['in',['get','class'],['literal',['rail','transit']]],['in',['get','subclass'],['literal',WSUB]],['!=',['get','service'],'yard'],['!=',['get','service'],'siding']],layout:{...vis,'line-join':'round','line-cap':'round'},paint:{'line-color':'#ffffff','line-opacity':.8,'line-width':['interpolate',['linear'],['zoom'],8,1.6,12,3.4,15,6.5]}},before);
+ map.addLayer({id:'wnet-line',type:'line',source:'omt','source-layer':'transportation',minzoom:8,filter:['all',['in',['get','class'],['literal',['rail','transit']]],['in',['get','subclass'],['literal',WSUB]],['!=',['get','service'],'yard'],['!=',['get','service'],'siding']],layout:{...vis,'line-join':'round','line-cap':'round'},paint:{'line-color':WC,'line-opacity':.85,'line-width':['interpolate',['linear'],['zoom'],8,.8,12,1.8,15,4]}},before);
+ map.addLayer({id:'wnet-st',type:'circle',source:'omt','source-layer':'poi',minzoom:11,filter:['all',['==',['get','class'],'railway'],['in',['get','subclass'],['literal',['station','halt','subway','tram_stop','light_rail']]]],layout:vis,paint:{'circle-radius':['interpolate',['linear'],['zoom'],11,2.6,15,6],'circle-color':'#ffffff','circle-stroke-color':'#1e2230','circle-stroke-width':1.5}},before);
+ map.addLayer({id:'wnet-st-label',type:'symbol',source:'omt','source-layer':'poi',minzoom:13,filter:['all',['==',['get','class'],'railway'],['in',['get','subclass'],['literal',['station','halt','subway','tram_stop','light_rail']]]],layout:{...vis,'text-field':['coalesce',['get','name:en'],['get','name']],'text-font':['Noto Sans Bold'],'text-size':11,'text-offset':[0,1],'text-anchor':'top','text-optional':true},paint:{'text-color':'#1e2230','text-halo-color':'#ffffff','text-halo-width':1.6}});
  map.addLayer({id:'net-case',type:'line',source:'net',layout:{...vis,'line-join':'round','line-cap':'round'},paint:{'line-color':'#ffffff','line-opacity':.85,'line-width':['interpolate',['linear'],['zoom'],8,1.5,12,3.5,15,7]}},before);
  map.addLayer({id:'net-line',type:'line',source:'net',layout:{...vis,'line-join':'round','line-cap':'round'},paint:{'line-color':['get','c'],'line-opacity':['case',['==',['get','sub'],1],.95,.8],'line-width':['interpolate',['linear'],['zoom'],8,['case',['==',['get','sub'],1],.8,1.2],12,2,15,4.5]}},before);
  map.addLayer({id:'net-st',type:'circle',source:'net-st',layout:vis,filter:['any',['==',['get','sub'],0],['>=',['zoom'],11]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],8,1.8,12,3,15,5.5],'circle-color':'#ffffff','circle-stroke-color':'#1e2230','circle-stroke-width':['interpolate',['linear'],['zoom'],8,.8,14,1.6]}},before);
@@ -540,12 +546,13 @@ function addTransitLayers(){
  map.addLayer({id:'trip-st',type:'circle',source:'trip-st',paint:{'circle-radius':6,'circle-color':'#ffffff','circle-stroke-color':['get','c'],'circle-stroke-width':3}});
  map.addLayer({id:'trip-st-label',type:'symbol',source:'trip-st',layout:{'text-field':['get','n'],'text-font':['Noto Sans Bold'],'text-size':12,'text-offset':[0,-1.3],'text-anchor':'bottom','text-optional':true},paint:{'text-color':'#1e2230','text-halo-color':'#ffffff','text-halo-width':2}});
  map.on('click','net-st',e=>{const f=e.features&&e.features[0];if(f)stationPop(f)});
+ map.on('click','wnet-st',e=>{if(map.queryRenderedFeatures(e.point,{layers:['net-st']}).length)return;const f=e.features&&e.features[0];if(f)stationPop({properties:{n:f.properties['name:en']||f.properties.name||'Station',ag:'',rs:'',world:1},geometry:{coordinates:[e.lngLat.lng,e.lngLat.lat]}})});
  map.on('click','trip-alt',e=>{const i=+e.features?.[0]?.properties.i;if(!isNaN(i))pickAlt(i)});
- for(const l of ['net-st','trip-alt']){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
+ for(const l of ['net-st','wnet-st','trip-alt']){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
 }
 async function setNet(on){netOn=on;if(!ready)return;
- if(on&&!NET){try{await loadNet();const g=netGeo();map.getSource('net').setData(g.lines);map.getSource('net-st').setData(g.st)}catch(e){toast('Could not load the transit map');netOn=false;return}}
- for(const l of ['net-case','net-line','net-st','net-st-label'])map.setLayoutProperty(l,'visibility',netOn?'visible':'none');
+ if(on&&!NET){try{await loadNet();const g=netGeo();map.getSource('net').setData(g.lines);map.getSource('net-st').setData(g.st)}catch(e){toast('Could not load the New York lines')}}
+ for(const l of ['wnet-case','wnet-line','wnet-st','wnet-st-label','net-case','net-line','net-st','net-st-label'])map.setLayoutProperty(l,'visibility',netOn?'visible':'none');
  $('#kNet span').textContent=netOn?'Hide transit':'Transit map';syncNet()}
 function syncNet(){const b=$('#kNet');if(b)b.classList.toggle('on',netOn)}
 // station popup: name, operator and every line that stops there
@@ -553,10 +560,17 @@ let pop=null;
 function badge(name,color,text,round){const c=color&&color[0]!=='#'?'#'+color:color||'#2f7dea',t=text&&text[0]!=='#'?'#'+text:text||'#fff';
  return `<span class="bdg ${round?'rd':''}" style="background:${c};color:${t}">${esc(name)}</span>`}
 function routeBadge(i){const r=NET.routes[i],sub=r[0]===0;return badge(sub?r[1]:(r[2]||r[1]).replace(/ Line$| Branch$/,''),r[3],['#F6BC26','#FFD411','#A4C9AA','#C1AA72'].includes(r[3])?'#1e2230':'#fff',sub)}
-function stationPop(f){const p=f.properties,rs=String(p.rs||'').split(',').filter(Boolean).map(Number);
+function stationPop(f){const p=f.properties,rs=NET?String(p.rs||'').split(',').filter(Boolean).map(Number):[];
  const seen=new Set(),bad=rs.filter(i=>{const k=NET.routes[i][1]+NET.routes[i][2];if(seen.has(k))return false;seen.add(k);return true}).map(routeBadge).join('');
  pop&&pop.remove();pop=new maplibregl.Popup({closeButton:true,className:'stpop',maxWidth:'300px',offset:10}).setLngLat(f.geometry.coordinates)
-  .setHTML(`<small>${esc(p.ag)}${p.ag==='Subway'?'':' station'}</small><b>${esc(p.n)}</b><div class="bdgs">${bad}</div>`).addTo(map)}
+  .setHTML(`<small>${p.ag?esc(p.ag)+(p.ag==='Subway'?'':' station'):'Station'}</small><b>${esc(p.n)}</b>${bad?`<div class="bdgs">${bad}</div>`:''}<div class="deps">${LIVE.on()?'<p class="dn">Loading next departures…</p>':''}</div><a class="dgm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.n+' station')}" target="_blank" rel="noopener">Schedule in Google Maps</a>`).addTo(map);
+ const my=pop,[lon,lat]=f.geometry.coordinates;if(LIVE.on())LIVE.departures(lat,lon).then(bs=>{if(pop!==my)return;my.getElement().querySelector('.deps').innerHTML=depHTML(bs,p.n)}).catch(()=>{if(pop===my)my.getElement().querySelector('.deps').innerHTML='<p class="dn">Live departures are not available here right now.</p>'})}
+if(/[?&]qa=1/.test(location.search))window.__qa={stationPop};
+function depHTML(bs,name){if(!bs.length)return '<p class="dn">No departures in the next hour.</p>';
+ const nm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,''),b=bs.find(x=>nm(x.place).includes(nm(name).slice(0,6)))||bs[0],now=Date.now();
+ const rows=[...b.deps].sort((x,y)=>x.t-y.t).slice(0,6).map(d=>{const m=Math.max(0,Math.round((+d.t+d.delay*1000-now)/60000));
+  return `<li>${badge(d.name||d.mode,d.color||'#2f7dea',d.text||'#fff',d.mode==='subway'&&d.name.length<=3)}<span>${esc(d.head||d.agency)}</span><em>${m<1?'Now':m+' min'}${d.delay>=60?` <i>+${Math.round(d.delay/60)}</i>`:''}</em></li>`}).join('');
+ return `<small class="dh">Next departures${b.place&&nm(b.place)!==nm(name)?' · '+esc(b.place):''}</small><ul>${rows}</ul>`}
 // ----- trip panel -----
 const tf=d=>d?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 const mi2=m=>m<.1?`${Math.round(m*5280/10)*10} ft`:fmtMi(m);

@@ -40,5 +40,9 @@ async function transit(o,d){const u=`https://transit.router.hereapi.com/v8/route
  for(const a of alts){const sig=a.lines.map(l=>l.n).join('>'),same=alts.filter(b=>b.lines.map(l=>l.n).join('>')===sig&&b.leave).map(b=>+b.leave).sort((x,y)=>x-y);
   if(same.length>1){const gaps=same.slice(1).map((t,i)=>(t-same[i])/60000).filter(g=>g>0);if(gaps.length)a.every=Math.round(gaps.reduce((x,y)=>x+y,0)/gaps.length)}}
  const best=alts.slice().sort((a,b)=>a.end-b.end)[0];return {...best,alts}}
-const LIVE=window.LIVE={on:()=>!!key(),route,transit,decode,err:''};
+// next departures from the stations around a point (any city HERE covers), with live delays where the agency shares them
+async function departures(lat,lon){const u=`https://transit.hereapi.com/v8/departures?in=${lat},${lon};r=300&maxPlaces=3&maxPerBoard=10&lang=en-US&apiKey=${encodeURIComponent(key())}`;
+ const j=await get(u);return (j.boards||[]).map(b=>({place:b.place?.name||'',deps:(b.departures||[]).map(d=>{const t=d.transport||{};
+  return {t:new Date(d.time),delay:+d.delay||0,name:t.name||t.shortName||t.category||'',mode:t.mode||'',head:t.headsign||'',color:t.color||'',text:t.textColor||'',agency:d.agency?.name||''}})})).filter(b=>b.deps.length)}
+const LIVE=window.LIVE={on:()=>!!key(),route,transit,departures,decode,err:''};
 })();
