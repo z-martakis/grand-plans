@@ -14,7 +14,7 @@ svg.map{position:absolute;right:0;top:0;width:700px;height:630px}
 .fade{position:absolute;inset:0;background:linear-gradient(90deg,#1e2230 0,#1e2230 470px,rgba(30,34,48,.6) 560px,rgba(30,34,48,0) 700px)}
 .t{position:absolute;left:64px;top:64px;color:#fff;width:560px}
 .t small{display:block;font:600 19px Barlow,Arial,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:#9fd8ff}
-.t h1{margin:14px 0 6px;font-size:150px;line-height:.86;font-weight:700;text-transform:uppercase;letter-spacing:.01em;font-stretch:condensed}
+.t h1{margin:14px 0 6px;font-size:118px;line-height:.86;font-weight:700;text-transform:uppercase;letter-spacing:.01em;font-stretch:condensed}
 .t h1 span{color:#ff4f9a}
 .t p{font:500 27px/1.35 Barlow,Arial,sans-serif;color:#d7dbe6;margin:22px 0 0;width:430px}
 .chips{position:absolute;left:64px;bottom:56px;display:flex;gap:10px}
@@ -28,7 +28,7 @@ svg.map{position:absolute;right:0;top:0;width:700px;height:630px}
 <path d="${D.blds}" fill="#dfe1ea"/><path d="${D.tall}" fill="#cfd2de"/></svg>
 <div class="fade"></div>
 <div id="pins"></div>
-<div class="t"><small>My calendar, as an open world</small><h1>Grand <span>Plans</span></h1><p>Every event becomes a mission on a live map of the real world.</p></div>
+<div class="t"><small>Stealing my time back</small><h1>Grand Theft <span>Agenda</span></h1><p>Every event becomes a mission on a live map of the real world.</p></div>
 <div class="chips"><b>Google Calendar</b><b>Live routes</b><b>Flights</b><b>Built with Claude</b></div>
 <script>${src}
 const pins=${JSON.stringify(pins)},box={x:${cx-vw/2},y:${cy-vh/2},w:${vw},h:${vh}};

@@ -1,4 +1,4 @@
-/* Grand Plans calendar link.
+/* Grand Theft Agenda calendar link.
    Reads Google Calendar (read only) and turns events into missions. The public site shows demo missions with
    made-up names; your own events only ever live in this browser (localStorage) after you sign in.
    Runs before app.js: if you chose "My calendar", it swaps MM.missions for your cached missions. */
@@ -290,7 +290,7 @@ function ui(){
   p.innerHTML=`<div class="ch"><b>Calendar</b><button class="x" id="calX" aria-label="Close">✕</button></div>
   <div class="cs" role="radiogroup" aria-label="Missions from"><button id="calDemo" role="radio" aria-checked="${CAL.source==='demo'}">Demo missions</button><button id="calMine" role="radio" aria-checked="${CAL.source==='mine'}">My Google Calendar</button></div>
   ${CFG.googleClientId?`<button class="pri" id="calSync">${c?'Sync now':'Connect Google Calendar'}</button>
-   <p class="cm">${c?'':'<b>Private preview:</b> only invited Google accounts can connect for now. Everyone else can explore the demo, which works exactly the same. '}Read only. Grand Plans never changes your calendar. Your events stay in this browser.${c?` Last sync ${ago(c.synced)}: ${c.missions.length} missions${c.skipped?`, ${c.skipped} events with no place were left off the map`:''}.`:''}</p>`
+   <p class="cm">${c?'':'<b>Private preview:</b> only invited Google accounts can connect for now. Everyone else can explore the demo, which works exactly the same. '}Read only. Grand Theft Agenda never changes your calendar. Your events stay in this browser.${c?` Last sync ${ago(c.synced)}: ${c.missions.length} missions${c.skipped?`, ${c.skipped} events with no place were left off the map`:''}.`:''}</p>`
   :`<p class="cm">Connecting a calendar needs a Google client ID in config.js. Until then, the demo shows what it looks like.</p>`}
   ${cals.length?`<fieldset class="cl"><legend>Calendars to read</legend>${cals.map(k=>`<div class="clr"><label><input type="checkbox" value="${esc(k.id)}" ${k.on?'checked':''}><i style="background:${/^#[0-9a-f]{3,8}$/i.test(k.color||'')?k.color:'#888'}"></i>${esc(k.name)}</label><label class="cfl" title="Count flights from this calendar as yours"><input type="checkbox" data-fl="${esc(k.id)}" ${(fcals?fcals.includes(k.id):k.primary)?'checked':''}> my flights</label></div>`).join('')}</fieldset>`:''}
   <fieldset class="cy"><legend>Your flights only</legend>
@@ -309,7 +309,7 @@ function ui(){
   <label class="ca">Home airport <input id="calAir" maxlength="3" autocomplete="off" value="${esc(S.get('gp-home-air',''))}" placeholder="Auto" aria-label="Home airport code"></label>
   <label class="cp"><input type="checkbox" id="calPriv" ${CAL.priv()?'checked':''}> Recording mode: hide real event names and links</label>
   ${c?'<button class="dz" id="calClear">Disconnect and clear my events</button>':''}
-  <p class="cm cst" aria-live="polite">${CAL.stale?'Grand Plans now reads your whole year. Click Sync now to update your missions.':''}</p><p class="cm cv">Build ${BUILD}</p>`;
+  <p class="cm cst" aria-live="polite">${CAL.stale?'Grand Theft Agenda now reads your whole year. Click Sync now to update your missions.':''}</p><p class="cm cv">Build ${BUILD}</p>`;
   const st=t=>{p.querySelector('.cst').textContent=t||''};
   p.querySelector('#calX').onclick=()=>toggle(false);
   p.querySelector('#calDemo').onclick=()=>{if(CAL.source==='demo')return;S.set('gp-cal-mode','demo');location.reload()};

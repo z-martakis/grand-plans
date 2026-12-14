@@ -643,7 +643,7 @@ let introEl=null;
 function introShow(){try{sessionStorage.setItem('gp-intro','1')}catch(e){}
  const cities=new Set(M.map(m=>m.flight?AP[m.flight[1]].city:m.city)).size,story=M.filter(m=>m.main).length;
  const el=introEl=document.createElement('div');el.id='intro';el.setAttribute('role','status');
- el.innerHTML=`<div class="in"><small>${window.CAL&&CAL.source==='mine'?'My calendar':'A calendar'}, reimagined as an open world</small><h1><span>Grand</span> <span>Plans</span></h1><p>${M.length} mission${M.length===1?'':'s'} ${rangeLabel().toLowerCase()} · ${story} story · ${cities} cit${cities===1?'y':'ies'}</p></div><button id="inSkip" type="button">Skip intro <kbd>Esc</kbd></button>`;
+ el.innerHTML=`<div class="in"><small>${window.CAL&&CAL.source==='mine'?'My calendar':'A calendar'}, reimagined as an open world</small><h1><span>Grand Theft</span> <span>Agenda</span></h1><p>${M.length} mission${M.length===1?'':'s'} ${rangeLabel().toLowerCase()} · ${story} story · ${cities} cit${cities===1?'y':'ies'}</p></div><button id="inSkip" type="button">Skip intro <kbd>Esc</kbd></button>`;
  document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('on'));
  el.skip=false;const key=e=>{e.preventDefault();e.stopPropagation();el.skip=true;el.end&&el.end()};
  el.key=key;addEventListener('keydown',key,true);el.onclick=key;
@@ -733,14 +733,14 @@ function wrapped(y){const S=yirStats(y);if(!S.L.length)return;const lab=y?String
   ...(S.busy[0]&&S.busy[1]?[{c:'#ffb020',h:`<small>Your busiest month</small><h2>${esc(moL(S.busy[0]))}</h2><div class="wmon">${S.months.map(([d,n])=>`<i class="${d===S.busy[0]?'on':''}" style="--h:${n/S.mx}" title="${esc(moS(d))}: ${n}"></i>`).join('')}</div><p>${S.busy[1]} missions in one month.</p>`}]:[]),
   ...(S.fav?[{c:'#ff8a3d',h:`<small>Your favorite spot</small><h2>${esc(S.fav[0])}</h2><p>You went ${S.fav[1]} time${S.fav[1]===1?'':'s'}.</p>`}]:[]),
   ...(P?[{c:c0,h:`<small>Your mission type</small><h2>${P[0]}</h2><p>${P[1]} ${Math.round(100*S.top[1]/S.L.length)}% of your missions were ${TYPES[S.top[0]].n.toLowerCase()}.</p>`}]:[]),
-  {c:'#ff4f9a',fin:1,h:`<div class="wcard"><small>Grand Plans · ${lab}</small><h2>${P?P[0]:'My year'}</h2><ul><li><b>${S.L.length.toLocaleString()}</b>missions</li><li><b>${Math.round(S.air).toLocaleString()}</b>miles flown</li><li><b>${S.cities.length}</b>cities</li><li><b>${S.busy[0]?esc(moS(S.busy[0])):'-'}</b>busiest month</li></ul>${S.cities[0]?`<p>Top city: <b>${esc(S.cities[0][0])}</b></p>`:''}</div><div class="wact"><button id="wSave">Save image</button><button id="wShare">Share link</button><button id="wAgain">Watch again</button></div>`}];
+  {c:'#ff4f9a',fin:1,h:`<div class="wcard"><small>Grand Theft Agenda · ${lab}</small><h2>${P?P[0]:'My year'}</h2><ul><li><b>${S.L.length.toLocaleString()}</b>missions</li><li><b>${Math.round(S.air).toLocaleString()}</b>miles flown</li><li><b>${S.cities.length}</b>cities</li><li><b>${S.busy[0]?esc(moS(S.busy[0])):'-'}</b>busiest month</li></ul>${S.cities[0]?`<p>Top city: <b>${esc(S.cities[0][0])}</b></p>`:''}</div><div class="wact"><button id="wSave">Save image</button><button id="wShare">Share link</button><button id="wAgain">Watch again</button></div>`}];
  const el=document.createElement('div');el.id='wrap';el.setAttribute('role','dialog');el.setAttribute('aria-label',lab+' wrapped');
  el.innerHTML=`<div class="wbars">${slides.map(()=>'<i><u></u></i>').join('')}</div><button class="x" id="wX" aria-label="Close">✕</button><div class="wslide"></div><button class="wnav wp" aria-label="Previous"></button><button class="wnav wn" aria-label="Next"></button>`;
  document.body.appendChild(el);let i=-1,tm=0;const DUR=5200;
  const go=n=>{clearTimeout(tm);i=Math.max(0,Math.min(slides.length-1,n));const s=slides[i],box=el.querySelector('.wslide');
   el.style.setProperty('--wc',s.c);box.innerHTML=`<div class="ws${s.fin?' fin':''}">${s.h}</div>`;countUp(box);
   el.querySelectorAll('.wbars i').forEach((b,k)=>{b.className=k<i?'d':k===i?'a':'';b.style.setProperty('--dur',DUR+'ms')});
-  if(s.fin){el.querySelector('#wSave').onclick=()=>saveCard(S,lab,P);el.querySelector('#wShare').onclick=()=>{const u=location.origin+location.pathname;(navigator.share?navigator.share({title:'Grand Plans',text:'My calendar, as an open-world map',url:u}):navigator.clipboard.writeText(u).then(()=>toast('Link copied'))).catch(()=>{})};el.querySelector('#wAgain').onclick=()=>go(0)}
+  if(s.fin){el.querySelector('#wSave').onclick=()=>saveCard(S,lab,P);el.querySelector('#wShare').onclick=()=>{const u=location.origin+location.pathname;(navigator.share?navigator.share({title:'Grand Theft Agenda',text:'My calendar, as an open-world map',url:u}):navigator.clipboard.writeText(u).then(()=>toast('Link copied'))).catch(()=>{})};el.querySelector('#wAgain').onclick=()=>go(0)}
   else if(!RM())tm=setTimeout(()=>go(i+1),DUR)};
  const end=()=>{clearTimeout(tm);removeEventListener('keydown',key,true);el.remove()};
  const key=e=>{if(e.key==='Escape'){e.stopPropagation();e.preventDefault();end()}else if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();e.stopPropagation();go(i+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();go(i-1)}else e.stopPropagation()};
@@ -752,7 +752,7 @@ function saveCard(S,lab,P){const W=1080,H=1350,cv=document.createElement('canvas
  g.fillStyle='#ff4f9a';g.fillRect(0,0,W,14);
  const T=(t,x,y,f,c,al='left')=>{g.font=f;g.fillStyle=c;g.textAlign=al;g.fillText(t,x,y)};
  const BC='"Barlow Condensed", Impact, sans-serif',B='Barlow, Arial, sans-serif';
- T(('GRAND PLANS · '+lab).toUpperCase(),90,140,'600 34px '+B,'#ff8fc0');
+ T(('GRAND THEFT AGENDA · '+lab).toUpperCase(),90,140,'600 34px '+B,'#ff8fc0');
  {const t=(P?P[0]:'My year').toUpperCase();let fs=124;g.font='700 '+fs+'px '+BC;while(g.measureText(t).width>W-180&&fs>56){fs-=4;g.font='700 '+fs+'px '+BC}T(t,90,260,'700 '+fs+'px '+BC,'#fff')}
  const st=[[S.L.length.toLocaleString(),'missions'],[Math.round(S.air).toLocaleString(),'miles flown'],[String(S.cities.length),'cities'],[S.busy[0]?moL(S.busy[0]):'-','busiest month']];
  st.forEach(([v,l],k)=>{const x=90+(k%2)*470,y=470+Math.floor(k/2)*260;T(v,x,y,'700 130px '+BC,'#fff');T(l.toUpperCase(),x,y+56,'600 32px '+B,'#a9b0c2')});
@@ -766,7 +766,7 @@ function toggleHelp(on){const old=$('#help');on=on??!old;if(!on){if(old){old.rem
  const touch=matchMedia('(pointer:coarse)').matches;
  const K=[['Click a pin or a mission','Open its mission card',''],['Set destination','Live routes by car, transit, bike and foot','↵'],['Map · Brief · Progress','Switch views','Q E'],['Index','Show or hide the mission list','I'],['Year in review','Your year in numbers','Y'],['Replay intro','Play the opening again','P'],['My location','Use GPS, search an address or drag your arrow','L'],['Transit map','Subway, PATH and rail lines','T'],['Calendar','Demo missions or your own Google Calendar','C'],['Recenter','Fly back to where you are','R'],['3D view','Tilt the map','V']];
  const el=document.createElement('div');el.id='help';el.setAttribute('role','dialog');el.setAttribute('aria-label','How to play');
- el.innerHTML=`<div class="hw"><small>Welcome to Grand Plans</small><h2>How to play</h2><p>Every event on the calendar is a mission pinned where it happens. <b>Story</b> missions are the big moments, <b>optional</b> ones are everything else.${touch?' Tap a pin to open it, and use the buttons along the bottom of the map.':''}</p>
+ el.innerHTML=`<div class="hw"><small>Welcome to Grand Theft Agenda</small><h2>How to play</h2><p>Every event on the calendar is a mission pinned where it happens. <b>Story</b> missions are the big moments, <b>optional</b> ones are everything else.${touch?' Tap a pin to open it, and use the buttons along the bottom of the map.':''}</p>
   <ul>${K.map(([a,b,k])=>`<li>${k&&!touch?`<span class="hk">${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}</span>`:'<span class="hk"></span>'}<b>${a}</b><span>${b}</span></li>`).join('')}</ul>
   <button id="hGo" class="pri">Start exploring</button></div>`;
  document.body.appendChild(el);el.addEventListener('click',e=>{if(e.target===el||e.target.closest('#hGo'))toggleHelp(false)});$('#hGo').focus()}
