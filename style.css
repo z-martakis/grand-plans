@@ -213,3 +213,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #route .modes button[aria-checked="true"] b{color:#1e2230}
 #route .modes button[aria-checked="true"] i{color:#4a5166}
 @media (max-width:620px){#route{bottom:56px;left:8px;width:calc(100% - 16px)}#route .modes i{font-size:11px}#route #rd{display:none}}
+#route #rg{display:flex;align-items:center;gap:4px;min-height:40px;padding:0 12px;border-radius:6px;background:rgba(255,255,255,.08);font:700 15px "Barlow Condensed",sans-serif;text-transform:uppercase;color:#fff;text-decoration:none;flex:none}
+#route #rg svg{width:18px;height:18px;fill:#34a853}
+#route #rg:hover{background:rgba(255,255,255,.16)}
+@media (max-width:620px){#route #rg{padding:0 9px}}

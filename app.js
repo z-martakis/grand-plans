@@ -295,6 +295,10 @@ function drawRoute(){if(!ready)return;const r=curRoute(),src=map.getSource('dest
  src.setData(r?{type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:r.line}}]}:{type:'FeatureCollection',features:[]});
  const md=MODES[mode]||MODES.drive;map.setPaintProperty('dest','line-color',md.c);map.setPaintProperty('dest','line-dasharray',md.dash||undefined);map.setPaintProperty('dest-case','line-opacity',md.dash?0:.35)}
 function setMode(k){if(!dest||dest.flight||!routes[k])return;mode=k;store.set('mm-mode',k);routeBar();drawRoute();fitRoute()}
+// hand the trip to Google Maps for live traffic and transit (free deep link, no key)
+function gmLink(){if(dest.flight)return '';const o=origin(),tm={drive:'driving',ride:'driving',subway:'transit',bike:'bicycling',walk:'walking'}[mode]||'driving';
+ const u=`https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lon}&destination=${dest.lat},${dest.lon}&travelmode=${tm}`;
+ return `<a id="rg" href="${u}" target="_blank" rel="noopener" title="Live directions in Google Maps" aria-label="Open live directions in Google Maps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2z"/></svg>Live</a>`}
 function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');routes={};routeReq++;return}
  const name=dest.poi?dest.n:dest.title,ic=dest.poi?dest.c:(dest.icon||'pin');let info='',chips='';
  if(dest.flight){const d=miles(AP[dest.flight[0]],AP[dest.flight[1]]);info=`${dest.flight[0]} → ${dest.flight[1]} · ${fmtMi(d)} · ${fmtH(dest.len)} flight`}
@@ -302,7 +306,7 @@ function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');rou
   info=r?`${fmtMi(r.mi)} · ${r.est?'about ':''}${fmtMin(r.min)} by ${MODES[mode].n.toLowerCase()}${o.name!=='Home'?' from '+o.name:''}`:'Planning route…';
   chips='<div class="modes" role="radiogroup" aria-label="How to get there">'+modesFor().map((k,i)=>{const r=routes[k];return `<button role="radio" aria-checked="${k===mode}" data-m="${k}" style="--mc:${MODES[k].c}" title="${MODES[k].n} (${i+1})"><svg viewBox="0 0 24 24" aria-hidden="true">${MODES[k].svg}</svg><span><b>${r?fmtMin(r.min):'…'}</b><i>${MODES[k].n}${r&&r.est?' · est.':''}</i></span></button>`}).join('')+'</div>'}
  el.style.setProperty('--mc',dest.flight?'#4aa8ff':MODES[mode].c);
- el.innerHTML=`<div class="rr"><span class="ri">${ICONS.svg(ic)}</span><span class="rt"><small>Destination</small><b>${esc(name)}</b><span>${info}</span></span><button id="rd">Details</button><button id="rx" aria-label="Remove destination">✕</button></div>${chips}`;
+ el.innerHTML=`<div class="rr"><span class="ri">${ICONS.svg(ic)}</span><span class="rt"><small>Destination</small><b>${esc(name)}</b><span>${info}</span></span>${gmLink()}<button id="rd">Details</button><button id="rx" aria-label="Remove destination">✕</button></div>${chips}`;
  el.classList.add('on');
  el.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
  $('#rd').onclick=()=>{dest.poi?(sel=dest,$('#card').classList.add('on'),place()):select(dest,false)};
