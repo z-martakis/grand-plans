@@ -446,7 +446,7 @@ $('#kMk').onclick=addMarker;$('#kNet').onclick=()=>{netAuto=false;setNet(!netOn)
 addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')){if(e.key==='Escape')e.target.blur();return}
  const k=e.key;
  if(k==='/'){e.preventDefault();if($('#app').classList.contains('closed'))toggleIdx();$('#q').focus()}
- else if(k==='Escape'){if($('#locp').classList.contains('on'))toggleLoc(false);else close()}else if(k==='l'||k==='L')toggleLoc();else if(k==='t'||k==='T'){netAuto=false;setNet(!netOn)}else if(/^[1-5]$/.test(k)&&dest&&!dest.flight){const m=modesFor()[+k-1];if(m)setMode(m)}else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
+ else if(k==='Escape'){if($('#yir'))toggleYir(false);else if($('#locp').classList.contains('on'))toggleLoc(false);else close()}else if(k==='y'||k==='Y')toggleYir();else if(k==='p'||k==='P')replayIntro();else if(k==='l'||k==='L')toggleLoc();else if(k==='t'||k==='T'){netAuto=false;setNet(!netOn)}else if(/^[1-5]$/.test(k)&&dest&&!dest.flight){const m=modesFor()[+k-1];if(m)setMode(m)}else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
  else if(k==='q'||k==='Q')setTab(TABS[(TABS.indexOf(tab)+2)%3]);else if(k==='e'||k==='E')setTab(TABS[(TABS.indexOf(tab)+1)%3]);
  else if(k==='ArrowDown'){e.preventDefault();step(1)}else if(k==='ArrowUp'){e.preventDefault();step(-1)}
  else if(k==='Enter'&&(sel||dest)&&!e.target.closest('button'))$('#kWay').click()});
@@ -504,7 +504,7 @@ function boot(){
   render();
   const hid=location.hash.slice(1),first=M.find(m=>status(m)!=='done')||M[0];
   // open on the globe, then fly into this week's missions
-  const go=()=>{if(ALL.some(m=>m.id===hid))openId(hid);else{fitVisible();if(first)setTimeout(()=>select(first,true),1800)}};
+  const go=()=>{if(ALL.some(m=>m.id===hid))openId(hid);else{fitVisible();if(first)setTimeout(()=>{if(!$('#intro')&&!sel&&!dest)select(first,true)},1800)}};
   if(!hid&&wantIntro())intro(go);else setTimeout(go,400);
  });
 }
@@ -638,7 +638,7 @@ $('#kLoc').onclick=()=>toggleLoc();
 /* ---------- cinematic intro and mission complete banner ---------- */
 let introEl=null;
 function introShow(){try{sessionStorage.setItem('gp-intro','1')}catch(e){}
- const cities=new Set(M.map(m=>m.city)).size,story=M.filter(m=>m.main).length;
+ const cities=new Set(M.map(m=>m.flight?AP[m.flight[1]].city:m.city)).size,story=M.filter(m=>m.main).length;
  const el=introEl=document.createElement('div');el.id='intro';el.setAttribute('role','status');
  el.innerHTML=`<div class="in"><small>${window.CAL&&CAL.source==='mine'?'My calendar':'A calendar'}, reimagined as an open world</small><h1><span>Grand</span> <span>Plans</span></h1><p>${M.length} mission${M.length===1?'':'s'} ${rangeLabel().toLowerCase()} · ${story} story · ${cities} cit${cities===1?'y':'ies'}</p></div><button id="inSkip" type="button">Skip intro <kbd>Esc</kbd></button>`;
  document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('on'));
@@ -662,6 +662,52 @@ let pT;function passed(m){let el=$('#passed');if(!el){el=document.createElement(
  el.style.setProperty('--c',TYPES[m.type].c);
  el.innerHTML=`<div class="pb"><small>${m.main?'Story':'Optional'} mission</small><b>Mission complete</b><span>${esc(m.title)}</span><em>${n} of ${wk.length} ${m.main?'story':'optional'} missions done ${rangeLabel().toLowerCase()}</em></div>`;
  el.classList.remove('on');void el.offsetWidth;el.classList.add('on');clearTimeout(pT);pT=setTimeout(()=>el.classList.remove('on'),3200)}
+
+/* ---------- replay intro and year in review ---------- */
+function replayIntro(){if(!ready||$('#intro'))return;toggleYir(false);if(dest)$('#rx')?.click();close();introShow();intro(()=>{fitVisible()})}
+const SHARE_ORDER=['date','travel','work','social','fit']; // adjacent colors checked for color-blind separation
+function toggleYir(on){const old=$('#yir');on=on??!old;if(!on){if(old){old.classList.add('out');setTimeout(()=>old.remove(),RM()?0:300)}return}if(old)return;
+ const L=ALL,first=L[0]?.start,last=L[L.length-1]?.start;
+ const fl=L.filter(m=>m.flight),air=fl.reduce((s,m)=>s+miles(AP[m.flight[0]],AP[m.flight[1]]),0);
+ const cityN={};for(const m of L){const c=m.flight?AP[m.flight[1]].city:m.city;if(c)cityN[c]=(cityN[c]||0)+1}
+ const cities=Object.entries(cityN).sort((a,b)=>b[1]-a[1]);
+ const hrs=L.filter(m=>!m.flight).reduce((s,m)=>s+m.len,0),done=L.filter(m=>status(m)==='done').length,story=L.filter(m=>m.main).length;
+ const months=[];if(first){let d=new Date(first.getFullYear(),first.getMonth(),1);while(d<=last&&months.length<14){const n=L.filter(m=>m.start.getFullYear()===d.getFullYear()&&m.start.getMonth()===d.getMonth()).length;months.push([d,n]);d=new Date(d.getFullYear(),d.getMonth()+1,1)}}
+ const mx=Math.max(1,...months.map(x=>x[1])),busy=months.reduce((a,b)=>b[1]>a[1]?b:a,[null,0]);
+ const typeN=SHARE_ORDER.map(k=>[k,L.filter(m=>m.type===k).length]).filter(x=>x[1]);
+ const spot={};for(const m of L)if(!m.flight&&m.place)spot[m.place]=(spot[m.place]||0)+1;const fav=Object.entries(spot).sort((a,b)=>b[1]-a[1])[0];
+ let far=null,fd=0;for(const m of L){const p=m.flight?AP[m.flight[1]]:m,d=miles(HOME,p);if(d>fd){fd=d;far=m}}
+ const fcity=far?(far.flight?AP[far.flight[1]].city:far.city||far.place):'';
+ const dates=L.filter(m=>m.type==='date').length;
+ const mo=d=>d.toLocaleDateString([], {month:'short'}),yr=d=>d.toLocaleDateString([], {month:'long',year:'numeric'});
+ const el=document.createElement('div');el.id='yir';el.setAttribute('role','dialog');el.setAttribute('aria-label','Year in review');
+ el.innerHTML=`<div class="yw">
+  <div class="yh"><div><small>${window.CAL&&CAL.source==='mine'?'My':'A'} year in missions</small><h2>Year in review</h2><p>${first?`${yr(first)} to ${yr(last)}`:'No missions yet'}</p></div><button class="x" id="yX" aria-label="Close">✕</button></div>
+  <div class="yhero">
+   <div><b data-n="${L.length}">0</b><span>missions · ${story} story</span></div>
+   <div><b data-n="${Math.round(air)}">0</b><span>miles flown · ${fl.length} flight${fl.length===1?'':'s'}</span></div>
+   <div><b data-n="${cities.length}">0</b><span>cit${cities.length===1?'y':'ies'}</span></div>
+   <div><b data-n="${Math.round(hrs)}">0</b><span>hours of plans</span></div>
+  </div>
+  <div class="ygrid">
+   <section><h3>Missions by month</h3><div class="ymon" role="img" aria-label="${esc(months.map(([d,n])=>mo(d)+' '+n).join(', '))}">${months.map(([d,n])=>`<div class="yb" title="${esc(yr(d))}: ${n} mission${n===1?'':'s'}"><em>${n===busy[1]&&n?n:''}</em><i style="--h:${n/mx}"></i><span>${mo(d)}</span></div>`).join('')}</div>
+    <p class="ysub">${busy[0]?`Busiest month: <b>${esc(yr(busy[0]))}</b>, ${busy[1]} missions`:''}</p></section>
+   <section><h3>Mission mix</h3><div class="yshare">${typeN.map(([k,n])=>`<i style="--c:${TYPES[k].c};flex:${n}" title="${TYPES[k].n}: ${n}"></i>`).join('')}</div>
+    <ul class="ylg">${typeN.map(([k,n])=>`<li style="--c:${TYPES[k].c}"><i></i>${TYPES[k].n}<b>${n}</b><span>${Math.round(100*n/L.length)}%</span></li>`).join('')}</ul></section>
+  </div>
+  <ul class="yfacts">
+   ${fav?`<li><small>Favorite spot</small><b>${esc(fav[0])}</b><span>${fav[1]} visit${fav[1]===1?'':'s'}</span></li>`:''}
+   ${far?`<li><small>Farthest mission</small><b>${esc(fcity)}</b><span>${fmtMi(fd)} from home</span></li>`:''}
+   ${cities[0]?`<li><small>Top cities</small><b>${cities.slice(0,3).map(c=>esc(c[0])).join(' · ')}</b><span>${cities.length} in all</span></li>`:''}
+   <li><small>Date nights</small><b>${dates}</b><span>${done} mission${done===1?'':'s'} complete so far</span></li>
+  </ul>
+  <div class="yact"><button id="yIntro">Replay intro <kbd>P</kbd></button><button id="yDone">Back to the map <kbd>Esc</kbd></button></div></div>`;
+ document.body.appendChild(el);
+ el.addEventListener('click',e=>{if(e.target===el||e.target.closest('#yX,#yDone'))toggleYir(false);else if(e.target.closest('#yIntro'))replayIntro()});
+ requestAnimationFrame(()=>el.classList.add('on'));$('#yX').focus();
+ const nums=[...el.querySelectorAll('[data-n]')];if(RM()){nums.forEach(b=>b.textContent=(+b.dataset.n).toLocaleString());return}
+ const t0=performance.now(),step=t=>{const f=Math.min(1,(t-t0)/1400),e=1-Math.pow(1-f,3);for(const b of nums)b.textContent=Math.round(+b.dataset.n*e).toLocaleString();if(f<1&&el.isConnected)requestAnimationFrame(step)};requestAnimationFrame(step)}
+$('#kYir').onclick=()=>toggleYir();$('#kIntro').onclick=()=>replayIntro();
 
 setRange(mon,addD(mon,7),'week');syncKeys();
 {const q=new URLSearchParams(location.search);let want=false;try{want=!sessionStorage.getItem('gp-intro')}catch(e){}if(q.has('intro'))want=q.get('intro')!=='0';if(want&&!location.hash)introShow()}
