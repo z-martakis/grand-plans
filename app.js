@@ -1,0 +1,288 @@
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const ICON={
+ all:'<path d="M12 3l8 18-8-5-8 5z"/>',
+ date:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+ work:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 13h18"/>',
+ fit:'<path d="M6 8v8M3 10v4M18 8v8M21 10v4M6 12h12"/>',
+ social:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/>',
+ travel:'<path d="M3 13l18-7-5 14-4-6z"/><path d="M12 14l4-4"/>',
+ hg:'<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/>'
+};
+const TYPES={all:{n:'All missions',c:'#ffffff'},date:{n:'Dates',c:'#ff4f9a'},work:{n:'Work',c:'#19c2a8'},fit:{n:'Fitness',c:'#ff8a3d'},social:{n:'Social',c:'#a48bff'},travel:{n:'Travel',c:'#4aa8ff'}};
+const KEYS=Object.keys(TYPES).filter(k=>k!=='all');
+const PT={bank:{n:'Banks',c:'#1f8a5b',min:14},food:{n:'Food',c:'#e0533d',min:15},car:{n:'Car dealers',c:'#2f6fd6',min:13},golf:{n:'Golf',c:'#3c9a3f',min:10}};
+const POIF={bank:['==',['get','class'],'bank'],food:['in',['get','class'],['literal',['restaurant','fast_food','cafe','bar','beer','ice_cream','bakery']]],car:['==',['get','subclass'],'car'],golf:['any',['==',['get','class'],'golf'],['==',['get','subclass'],'golf_course']]};
+const GLYPH={
+ bank:'<path d="M3 9.5L12 4l9 5.5" fill="none" stroke="#1f8a5b" stroke-width="2" stroke-linejoin="round"/><path d="M4 9.5h16v1.5H4z" fill="#1f8a5b"/><path d="M6 12.5v5M10 12.5v5M14 12.5v5M18 12.5v5" stroke="#1f8a5b" stroke-width="2"/><path d="M3.5 18.5h17v2h-17z" fill="#1f8a5b"/><circle cx="12" cy="7.6" r="1.1" fill="#fbfbfd"/>',
+ food:'<path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v5M9 3v5" fill="none" stroke="#e0533d" stroke-width="2" stroke-linecap="round"/><path d="M17 21V3c-2.5 1-3.5 4-3.5 8 0 1.5.8 2.5 2 2.5h1.5" fill="#e0533d" stroke="#e0533d" stroke-width="1.6" stroke-linejoin="round"/>',
+ car:'<path d="M3 15.5v-3l2.2-4.3A2 2 0 0 1 7 7h10a2 2 0 0 1 1.8 1.2L21 12.5v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" fill="#2f6fd6"/><path d="M6.5 11.5l1.4-2.8h8.2l1.4 2.8z" fill="#cfe0fb"/><circle cx="7.5" cy="16.5" r="2.2" fill="#1e2230" stroke="#fbfbfd" stroke-width="1.2"/><circle cx="16.5" cy="16.5" r="2.2" fill="#1e2230" stroke="#fbfbfd" stroke-width="1.2"/>',
+ golf:'<ellipse cx="12" cy="19.5" rx="8" ry="2.3" fill="#9ed49a"/><ellipse cx="12" cy="19.5" rx="2" ry=".8" fill="#1e2230"/><path d="M12 19.3V3.5" stroke="#1e2230" stroke-width="1.8" stroke-linecap="round"/><path d="M12.5 3.5l7 3-7 3z" fill="#e0533d"/>',
+ plane:'<path d="M12 2c.9 0 1.5.9 1.5 2v5.2l7.5 4.3v2l-7.5-2.3v4.6l2.2 1.6V21L12 20l-3.7 1v-1.6l2.2-1.6v-4.6L3 15.5v-2l7.5-4.3V4c0-1.1.6-2 1.5-2z" fill="#1e2230" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>'
+};
+const glyph=(c)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${GLYPH[c]}</svg>`;
+const HOME=MM.home,AP=MM.airports;
+let now=new Date();
+const mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7));
+const DAYN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const ALL=MM.missions.map(m=>({...m}));
+for(const m of ALL){
+ if(m.at){const [y,mo,dd,h,mi]=m.at.split(/[-T:]/).map(Number);m.start=new Date(y,mo-1,dd,h,mi)}else{const [h,mi]=m.t.split(':').map(Number);m.start=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+m.d,h,mi)}
+ m.end=new Date(+m.start+m.len*3600e3);
+ if(m.flight){const a=AP[m.flight[0]],b=AP[m.flight[1]];m.lat=a.lat;m.lon=a.lon;m.place=`${a.n} → ${b.n} · ${a.city} to ${b.city}`}
+}
+ALL.sort((a,b)=>a.start-b.start);
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const dayOf=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const sd=d=>d.toLocaleDateString([], {month:'short',day:'numeric'});
+const fmtT=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const fmtD=d=>d.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
+let doneSet=new Set(store.get('mm-done',[])),seen=new Set(store.get('mm-seen',[])),marks=store.get('mm-marks',[]);
+const status=m=>doneSet.has(m.id)||now>m.end?'done':now>=m.start?'live':'up';
+const soon=m=>status(m)==='up'&&m.start-now<6*3600e3;
+function miles(a,b){const R=3958.8,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+const fmtMi=v=>v<.1?Math.round(v*5280)+' ft':v<10?v.toFixed(1)+' mi':Math.round(v).toLocaleString()+' mi';
+const fmtH=h=>{const m=Math.round(h*60);return `${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`};
+const mono=(m,cls='mono')=>`<span class="${cls} ${m.main?'':'side'}" style="--c:${TYPES[m.type].c}">${status(m)==='done'?'✓':m.mono}</span>`;
+let M=ALL,R={from:mon,to:addD(mon,7)},kind='week',showCust=false;
+let hiddenP=new Set(),hidden=new Set(),q='',day=-1,sel=null,dest=null,tab='map',map=null,ready=false,pitched=false;
+
+/* ---------- Index panel ---------- */
+function rangeLabel(){const {from,to}=R,n=Math.round((to-from)/864e5);
+ if(n===7&&from.getDay()===1){const w=Math.round((from-mon)/(7*864e5));return w===0?'This week':w===1?'Next week':w===-1?'Last week':'Week of '+sd(from)}
+ if(from.getDate()===1&&to.getDate()===1&&(to.getMonth()-from.getMonth()+12)%12===1)return from.toLocaleDateString([], {month:'long',year:from.getFullYear()===now.getFullYear()?undefined:'numeric'});
+ return sd(from)+' – '+sd(addD(to,-1))}
+const isWeek=()=>Math.round((R.to-R.from)/864e5)<=7;
+function drawRail(){$('#rail').innerHTML=Object.entries(TYPES).map(([k,v])=>{const on=k==='all'?hidden.size===0:!hidden.has(k),list=k==='all'?M:M.filter(m=>m.type===k),n=list.length,nu=list.some(m=>!seen.has(m.id));return `<button id="f-${k}" aria-label="${k==='all'?(on?'Hide all':'Show all'):v.n} (${n})" title="${k==='all'?(on?'Hide all':'Show all'):(on?'Hide ':'Show ')+v.n}" aria-pressed="${on}" style="--c:${v.c}" data-k="${k}"><svg class="i" viewBox="0 0 24 24">${ICON[k]}</svg>${k==='all'?'':`<em>${n}</em>`}${nu&&k!=='all'?'<span class="nw"></span>':''}</button>`}).join('')
+ +'<hr>'+Object.entries(PT).map(([k,v])=>`<button class="pl" id="f-${k}" data-p="${k}" aria-pressed="${!hiddenP.has(k)}" style="--c:${v.c}" title="${hiddenP.has(k)?'Show':'Hide'} ${v.n}" aria-label="${v.n}"><span>${glyph(k)}</span></button>`).join('')}
+$('#rail').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.p){const k=b.dataset.p;hiddenP.has(k)?hiddenP.delete(k):hiddenP.add(k);if(ready)map.setLayoutProperty('poi-'+k,'visibility',hiddenP.has(k)?'none':'visible');drawRail();$('#f-'+k)?.focus();return}
+ const k=b.dataset.k;
+ if(k==='all')hidden=hidden.size?new Set():new Set(KEYS);else hidden.has(k)?hidden.delete(k):hidden.add(k);
+ $('#head h1').textContent=hidden.size===KEYS.length?'Free roam':rangeLabel();
+ if(sel&&!sel.poi&&hidden.has(sel.type))close();else render();drawRail();$('#f-'+k)?.focus()});
+$('#q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();render()});
+function drawDays(){const el=$('#days');if(!isWeek()){el.hidden=true;return}el.hidden=false;const t=+dayOf(now);
+ el.innerHTML=`<button id="d-all" data-d="-1" aria-pressed="${day<0}"><b>All</b>wk</button>`+[0,1,2,3,4,5,6].map(i=>{const dt=addD(R.from,i);return `<button id="d-${i}" data-d="${+dt}" aria-pressed="${day===+dt}" class="${+dt===t?'today':''} ${M.some(m=>+dayOf(m.start)===+dt)?'has':''}" aria-label="${fmtD(dt)}"><b>${dt.getDate()}</b>${DAYN[(dt.getDay()+6)%7][0]}<i></i></button>`}).join('')}
+$('#days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;day=+b.dataset.d;drawDays();render();fitVisible()});
+const PRE={week:'This week',next:'Next week',month:'This month',d30:'Next 30 days',m3:'Next 3 months',up:'All upcoming',custom:'Custom dates'};
+$('#preset').innerHTML=Object.entries(PRE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')+'<option value="cur" id="o-cur" hidden></option>';
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parseD=v=>{const [y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d)};
+function setRange(from,to,k){R={from,to};kind=k||kind;day=-1;M=ALL.filter(m=>m.end>R.from&&m.start<R.to);
+ const pk=PRE[kind]&&(kind!=='custom'||showCust)?kind:'cur';$('#o-cur').textContent=rangeLabel();$('#o-cur').hidden=pk!=='cur';$('#preset').value=pk;$('#cust').hidden=!showCust;
+ $('#from').value=iso(R.from);$('#to').value=iso(addD(R.to,-1));
+ $('#head h1').textContent=hidden.size===KEYS.length?'Free roam':rangeLabel();
+ $('#range').textContent=`${sd(R.from)} – ${sd(addD(R.to,-1))}${addD(R.to,-1).getFullYear()!==now.getFullYear()?', '+addD(R.to,-1).getFullYear():''} · ${M.length} mission${M.length===1?'':'s'}`;
+ if(sel&&!sel.poi&&!M.includes(sel)){sel=null;$('#card').classList.remove('on')}
+ drawDays();drawRail();render();fitVisible()}
+function preset(k){const t=dayOf(now);showCust=k==='custom';if(k==='cur')return;
+ if(k==='week')setRange(mon,addD(mon,7),k);else if(k==='next')setRange(addD(mon,7),addD(mon,14),k);
+ else if(k==='month')setRange(new Date(t.getFullYear(),t.getMonth(),1),new Date(t.getFullYear(),t.getMonth()+1,1),k);
+ else if(k==='d30')setRange(t,addD(t,30),k);else if(k==='m3')setRange(t,new Date(t.getFullYear(),t.getMonth()+3,t.getDate()),k);
+ else if(k==='up')setRange(t,addD(ALL[ALL.length-1].start,1),k);else{kind='custom';$('#cust').hidden=false;$('#o-cur').hidden=true;$('#from').focus()}}
+function shift(n){showCust=false;const {from,to}=R,len=Math.round((to-from)/864e5);
+ if(from.getDate()===1&&to.getDate()===1&&len>=28&&len<=31)return setRange(new Date(from.getFullYear(),from.getMonth()+n,1),new Date(from.getFullYear(),from.getMonth()+n+1,1),'custom');
+ const f=addD(from,n*len),w=Math.round((f-mon)/(7*864e5));setRange(f,addD(f,len),len===7&&f.getDay()===1&&(w===0||w===1)?(w?'next':'week'):'custom')}
+$('#preset').onchange=e=>preset(e.target.value);
+$('#prev').onclick=()=>shift(-1);$('#next').onclick=()=>shift(1);
+$('#cust').addEventListener('change',()=>{showCust=true;const f=parseD($('#from').value),t=parseD($('#to').value);if(isNaN(f)||isNaN(t))return;setRange(f<=t?f:t,addD(f<=t?t:f,1),'custom')});
+
+const vis=()=>M.filter(m=>!hidden.has(m.type)&&(day<0||+dayOf(m.start)===day)&&(!q||(m.title+' '+m.place+' '+m.brief).toLowerCase().includes(q)));
+function row(m){const s=status(m);return `<button class="m ${s}" id="m-${m.id}" data-id="${m.id}" aria-current="${sel===m}">${mono(m)}<span class="t"><span>${esc(m.title)}</span>${seen.has(m.id)?'':'<i class="nw" title="New"></i>'}</span><small>${soon(m)?`<svg class="i hg" viewBox="0 0 24 24" aria-label="Starting soon">${ICON.hg}</svg>`:''}${s==='live'?'Now':isWeek()?DAYN[(m.start.getDay()+6)%7]+' '+fmtT(m.start):fmtD(m.start)}</small></button>`}
+function render(){
+ const v=vis(),a=v.filter(m=>m.main),b=v.filter(m=>!m.main);
+ $('#missions').innerHTML=(a.length?`<h2 class="sec">Story <span>${a.length}</span></h2>`+a.map(row).join(''):'')+(b.length?`<h2 class="sec">Optional <span>${b.length}</span></h2>`+b.map(row).join(''):'')+(v.length?'':`<p class="empty">${q?'No missions match that search.':M.length?'No missions here. Enjoy the free roam.':'Nothing on the calendar for these dates. Try the arrows or another range.'}</p>`);
+ const done=M.filter(m=>status(m)==='done').length;
+ $('#hud').innerHTML=M.length?`<div>${M.length-done}<i style="--c:#ff4f9a">M</i></div><div>${done}<i style="--c:#19c2a8">✓</i></div>`:'';
+ const cur=ALL.find(m=>status(m)==='live')||ALL.filter(m=>status(m)==='up')[0];
+ const cb=$('#cur');cb.style.display=cur?'':'none';
+ if(cur){cb.style.setProperty('--c',TYPES[cur.type].c);cb.dataset.id=cur.id;cb.innerHTML=`<b>${esc(cur.title)}</b><span>${status(cur)==='live'?'In progress':fmtD(cur.start)+', '+fmtT(cur.start)} · ${esc(cur.place)}</span>`}
+ if(tab!=='map')drawSheet();
+ drawPins();
+}
+$('#missions').addEventListener('click',e=>{const b=e.target.closest('.m');if(b)select(M.find(m=>m.id===b.dataset.id),true)});
+$('#cur').addEventListener('click',()=>{setTab('map');openId($('#cur').dataset.id)});
+function openId(id){const m=ALL.find(x=>x.id===id);if(!m)return;if(!M.includes(m)){const w=addD(mon,7*Math.floor((dayOf(m.start)-mon)/(7*864e5)));setRange(w,addD(w,7),+w===+mon?'week':+w===+addD(mon,7)?'next':'custom')}select(m,true)}
+function tick(){now=new Date();$('#clock').innerHTML=`${now.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}<small>${now.toLocaleDateString([], {weekday:'short'})}</small>`}
+tick();setInterval(()=>{tick();render()},30000);
+
+/* ---------- Brief and Progress ---------- */
+const TABS=['map','brief','prog'];
+function setTab(t){tab=t;for(const x of TABS)$('#t-'+x).setAttribute('aria-selected',x===t);$('#sheet').classList.toggle('on',t!=='map');if(t!=='map'){drawSheet();$('#card').classList.remove('on')}else if(sel)$('#card').classList.add('on')}
+for(const x of TABS)$('#t-'+x).onclick=()=>setTab(x);
+function drawSheet(){
+ const sh=$('#sheet');
+ if(tab==='brief'){const days=[...new Set(M.map(m=>+dayOf(m.start)))];
+  sh.innerHTML=`<h2>Mission brief</h2><p class="sub">${esc(rangeLabel())}: everything on the books, day by day.</p>`+(days.length?'':'<p>Nothing on the calendar for these dates.</p>')+days.map(t=>{const dt=new Date(t),list=M.filter(m=>+dayOf(m.start)===t);return `<section class="day"><h3>${dt.toLocaleDateString([], {weekday:'short'})} ${isWeek()?'':dt.toLocaleDateString([], {month:'short'})}<b>${dt.getDate()}</b></h3><div>${list.map(m=>`<button class="br" data-id="${m.id}">${mono(m)}<span><b>${esc(m.title)}</b><span>${fmtT(m.start)} · ${esc(m.place)}</span><span>${esc(m.brief)}</span></span></button>`).join('')}</div></section>`}).join('');
+ }else{
+  const done=M.filter(m=>status(m)==='done').length,pct=M.length?Math.round(100*done/M.length):0;
+  const fl=M.filter(m=>m.flight),air=fl.reduce((s,m)=>s+miles(AP[m.flight[0]],AP[m.flight[1]]),0),cities=new Set(M.map(m=>m.flight?AP[m.flight[1]].city:(m.place.split(',').pop().trim())));
+  sh.innerHTML=`<h2>Progress</h2><p class="sub">${esc(rangeLabel())}: completion by mission type.</p><div class="big"><b>${pct}%</b><span>${done} of ${M.length} missions complete</span></div>`+KEYS.map(k=>{const l=M.filter(m=>m.type===k),d=l.filter(m=>status(m)==='done').length;return `<div class="bar" style="--c:${TYPES[k].c}"><span>${TYPES[k].n}</span><div><i style="width:${l.length?100*d/l.length:0}%"></i></div><span>${d}/${l.length}</span></div>`}).join('')
+  +`<div class="big" style="margin-top:28px"><b>${Math.round(air).toLocaleString()}</b><span>miles flown on ${fl.length} flight${fl.length===1?'':'s'}</span></div>`;
+ }
+}
+$('#sheet').addEventListener('click',e=>{const b=e.target.closest('.br');if(b){setTab('map');select(M.find(m=>m.id===b.dataset.id),true)}});
+
+/* ---------- Map ---------- */
+let pinMarkers=[],markMarkers=[],meMarker=null;
+const ll=o=>[o.lon,o.lat];
+function gc(a,b,n=96){ // great-circle points, unwrapped so the line never jumps across the map
+ const r=Math.PI/180,[l1,p1]=[a.lon*r,a.lat*r],[l2,p2]=[b.lon*r,b.lat*r];
+ const d=2*Math.asin(Math.sqrt(Math.sin((p2-p1)/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin((l2-l1)/2)**2));const out=[];let prev=null;
+ for(let i=0;i<=n;i++){const f=i/n,A=Math.sin((1-f)*d)/Math.sin(d),B=Math.sin(f*d)/Math.sin(d);
+  const x=A*Math.cos(p1)*Math.cos(l1)+B*Math.cos(p2)*Math.cos(l2),y=A*Math.cos(p1)*Math.sin(l1)+B*Math.cos(p2)*Math.sin(l2),z=A*Math.sin(p1)+B*Math.sin(p2);
+  let lon=Math.atan2(y,x)/r;const lat=Math.atan2(z,Math.hypot(x,y))/r;if(prev!==null){while(lon-prev>180)lon-=360;while(lon-prev<-180)lon+=360}prev=lon;out.push([lon,lat])}
+ return out}
+function bearing(p,q){const r=Math.PI/180,y=Math.sin((q[0]-p[0])*r)*Math.cos(q[1]*r),x=Math.cos(p[1]*r)*Math.sin(q[1]*r)-Math.sin(p[1]*r)*Math.cos(q[1]*r)*Math.cos((q[0]-p[0])*r);return Math.atan2(y,x)/r}
+function flightData(){
+ const fl=vis().filter(m=>m.flight),lines=[],planes=[];
+ for(const m of fl){const a=AP[m.flight[0]],b=AP[m.flight[1]],pts=gc(a,b),mid=pts[pts.length>>1],nx=pts[(pts.length>>1)+1];
+  lines.push({type:'Feature',properties:{id:m.id,sel:sel===m?1:0,done:status(m)==='done'?1:0},geometry:{type:'LineString',coordinates:pts}});
+  planes.push({type:'Feature',properties:{id:m.id,rot:bearing(mid,nx)},geometry:{type:'Point',coordinates:mid}})}
+ return {lines:{type:'FeatureCollection',features:lines},planes:{type:'FeatureCollection',features:planes}}}
+function destData(){if(!dest)return {type:'FeatureCollection',features:[]};return {type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:gc(HOME,dest,48)}}]}}
+function drawPins(){
+ if(!ready)return;
+ for(const p of pinMarkers)p.remove();pinMarkers=[];
+ for(const m of vis()){
+  const el=document.createElement('button');
+  el.className=`pin ${status(m)} ${m.main?'':'side'} ${sel===m?'sel':''} ${dest===m?'dest':''}`;el.dataset.id=m.id;el.style.setProperty('--c',TYPES[m.type].c);el.setAttribute('aria-label',m.title);
+  el.innerHTML=`<span class="tt">${esc(m.title)} · ${fmtMi(miles(HOME,m))}</span>${seen.has(m.id)?'':'<i class="nw"></i>'}<span class="h"><span>${status(m)==='done'?'✓':esc(m.mono)}</span></span><span class="d">${dest===m?'Destination ':''}${fmtMi(miles(HOME,m))}</span>`;
+  el.addEventListener('click',e=>{e.stopPropagation();select(m,false)});
+  pinMarkers.push(new maplibregl.Marker({element:el,anchor:'bottom',offset:[0,0]}).setLngLat(ll(m)).addTo(map));
+ }
+ for(const k of markMarkers)k.remove();markMarkers=marks.map((k,i)=>{const el=document.createElement('button');el.className='mk';el.title='Your marker. Click to remove';el.setAttribute('aria-label',`Your marker ${i+1}, click to remove`);
+  el.innerHTML='<svg width="26" height="32" viewBox="0 0 26 32"><path d="M13 31s11-11 11-18A11 11 0 0 0 2 13c0 7 11 18 11 18z" fill="#ffc93c" stroke="#1e2230" stroke-width="2"/><circle cx="13" cy="13" r="4" fill="#1e2230"/></svg>';
+  el.addEventListener('click',e=>{e.stopPropagation();marks.splice(i,1);store.set('mm-marks',marks);toast('Marker removed');drawPins()});
+  return new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([k.lon,k.lat]).addTo(map)});
+ const f=flightData();map.getSource('flights').setData(f.lines);map.getSource('planes').setData(f.planes);map.getSource('dest').setData(destData());
+ const live=vis().filter(m=>status(m)==='live'&&!m.flight);
+ map.getSource('zones').setData({type:'FeatureCollection',features:live.map(m=>({type:'Feature',properties:{c:TYPES[m.type].c},geometry:{type:'Point',coordinates:ll(m)}}))});
+ place();
+}
+function boxM(){return $('#map').getBoundingClientRect()}
+function place(){
+ if(!ready)return;const box=boxM(),card=$('#card'),edge=$('#edge');
+ if(sel){
+  const p=map.project(ll(sel));let x=p.x,y=p.y;
+  const off=x<0||y<0||x>box.width||y>box.height||!isFinite(x);
+  if(off){const e=edgePt(x,y,box);edge.style.display='flex';edge.style.left=e[0]+'px';edge.style.top=e[1]+'px';edge.innerHTML=sel.poi?esc(sel.n):`${mono(sel)}${esc(sel.title)} · ${fmtMi(miles(HOME,sel))}`}else edge.style.display='none';
+  const cw=card.offsetWidth||350,ch=card.offsetHeight||220;
+  let cx=x+26,cy=y-ch/2-20;
+  if(cx+cw>box.width-12)cx=x-cw-26;
+  if(cx<12){cx=Math.max(12,x-cw/2);cy=y+18}
+  if(off){cx=(box.width-cw)/2;cy=70}
+  cy=Math.min(Math.max(60,cy),box.height-ch-12);
+  card.style.left=cx+'px';card.style.top=cy+'px';
+ }else edge.style.display='none';
+}
+function edgePt(x,y,b){if(!isFinite(x))return [b.width/2,b.height-40];const cx=b.width/2,cy=b.height/2,dx=x-cx,dy=y-cy,s=Math.min((b.width/2-110)/Math.abs(dx||1e-9),(b.height/2-40)/Math.abs(dy||1e-9));return [cx+dx*s,cy+dy*s]}
+// name of the street or area under the cursor ring, like the street bar on a game map
+function areaName(){if(!ready)return;const b=boxM(),c=[b.width/2,b.height/2],z=map.getZoom();let t='';
+ const near=(layers,r)=>{const fs=map.queryRenderedFeatures([[c[0]-r,c[1]-r],[c[0]+r,c[1]+r]],{layers}).filter(f=>f.properties.name);return fs[0]};
+ if(z>=14){const s=near(['road'],8);if(s)t=s.properties['name:en']||s.properties.name}
+ const h=near(z>=11?['place-hood','place-city']:['place-city','place-country'],z>=11?140:220);
+ if(h){const n=h.properties['name:en']||h.properties.name;t=t?`${t} · ${n}`:n}
+ if(!t){const w=near(['water'],2);t=w?'Open water':''}
+ $('#area').textContent=t}
+
+function seeIt(m){if(!seen.has(m.id)){seen.add(m.id);store.set('mm-seen',[...seen]);drawRail()}}
+function select(m,fly){
+ if(!m)return;sel=m;seeIt(m);
+ const c=TYPES[m.type].c,s=status(m),d=miles(HOME,m),card=$('#card');card.style.setProperty('--c',c);
+ let extra='';
+ if(m.flight){const a=AP[m.flight[0]],b=AP[m.flight[1]];extra=`<span><b>${a.n} → ${b.n}</b></span><span>${fmtMi(miles(a,b))}</span><span>${fmtH(m.len)} in the air</span><span>Lands ${fmtT(m.end)}</span>`}
+ card.innerHTML=`<div class="top"><span class="av ${m.main?'':'side'}">${esc(m.mono)}</span><h2><span class="kind">${m.main?'Story':'Optional'} · ${m.flight?'Flight':TYPES[m.type].n}</span>${esc(m.title)}</h2><button class="x" id="cx" aria-label="Close">✕</button></div><p>${esc(m.brief)}</p><div class="meta"><span><b>${fmtD(m.start)}</b> ${fmtT(m.start)}</span>${m.flight?extra:`<span>${esc(m.place)}</span><span>${fmtMi(d)} away</span>`}${s==='done'?'<span><b>Mission complete</b></span>':s==='live'?'<span><b>In progress</b></span>':soon(m)?'<span><b>Starting soon</b></span>':''}</div><div class="act"><button class="pri" id="cw">${dest===m?'Remove destination':'Set destination'}</button><button id="cd">${doneSet.has(m.id)?'Undo complete':'Mark complete'}</button><button id="cs">Share</button></div>`;
+ if(tab==='map')card.classList.add('on');
+ render();syncKeys();
+ if(fly)flyTo(m);else place();
+ $('#cx').onclick=close;$('#cw').onclick=toggleDest;
+ $('#cd').onclick=()=>{doneSet.has(m.id)?doneSet.delete(m.id):doneSet.add(m.id);store.set('mm-done',[...doneSet]);toast(doneSet.has(m.id)?'Mission complete':'Mission back on the list');select(m,false)};
+ $('#cs').onclick=async()=>{const u=location.href.split('#')[0]+'#'+m.id;try{await navigator.clipboard.writeText(u);toast('Mission link copied')}catch(e){toast('Copy this link: '+u)}};
+ try{history.replaceState(null,'','#'+m.id)}catch(e){}
+}
+function showPlace(f){
+ const p={poi:1,id:'poi',n:f.properties['name:en']||f.properties.name||'Unnamed place',c:f.layer.id.slice(4),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],sub:(f.properties.subclass||f.properties.class||'').replace(/_/g,' ')};
+ sel=p;const card=$('#card');card.style.setProperty('--c',PT[p.c].c);
+ const nm=M.filter(m=>!m.flight&&miles(p,m)<.6).sort((a,b)=>miles(p,a)-miles(p,b))[0];
+ card.innerHTML=`<div class="top"><span class="av poi-av">${glyph(p.c)}</span><h2><span class="kind">Place · ${esc(p.sub||PT[p.c].n)}</span>${esc(p.n)}</h2><button class="x" id="cx" aria-label="Close">✕</button></div><div class="meta" style="margin-top:10px"><span>${fmtMi(miles(HOME,p))} from home</span><span>From OpenStreetMap</span></div>${nm?`<p style="margin:10px 0 0;font-size:15px;color:var(--mute)">Near your mission <b style="color:var(--ink)">${esc(nm.title)}</b>, ${fmtMi(miles(p,nm))} away.</p>`:''}<div class="act"><button class="pri" id="cw">${dest&&dest.lat===p.lat&&dest.lon===p.lon?'Remove destination':'Set destination'}</button></div>`;
+ if(tab==='map')card.classList.add('on');syncKeys();place();
+ $('#cx').onclick=close;$('#cw').onclick=toggleDest;
+}
+function close(){if(tab!=='map')return setTab('map');sel=null;$('#card').classList.remove('on');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}render();syncKeys()}
+function toggleDest(){if(!sel)return;const same=dest&&dest.lat===sel.lat&&dest.lon===sel.lon;dest=same?null:sel;toast(dest?`Destination set · ${fmtMi(miles(HOME,dest))}`:'Destination removed');
+ if(sel.poi){$('#cw').textContent=dest?'Remove destination':'Set destination';drawPins()}else select(sel,false)}
+function syncKeys(){$('#kWay span').textContent=sel&&dest===sel?'Remove destination':'Set destination';$('#kWay').disabled=!sel}
+function addMarker(){if(!ready)return;const c=map.getCenter();marks.push({lat:+c.lat.toFixed(5),lon:+c.lng.toFixed(5)});store.set('mm-marks',marks);toast('Marker added under the ring');drawPins()}
+function step(n){const v=vis();if(!v.length)return;const i=sel&&!sel.poi?v.indexOf(sel):-1;select(v[(i+n+v.length)%v.length],true);$('#m-'+sel.id)?.scrollIntoView({block:'nearest'})}
+let tt;function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
+const RM=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+const pad=()=>{const w=boxM().width;return w>620?{top:110,bottom:80,left:60,right:60}:{top:90,bottom:40,left:30,right:30}};
+function flyTo(m){if(!ready)return;
+ if(m.flight){const pts=gc(AP[m.flight[0]],AP[m.flight[1]]);return fitPts(pts)}
+ const w=boxM().width;map.flyTo({center:ll(m),zoom:Math.max(map.getZoom(),14.5),padding:{left:0,top:120,right:w>620?240:0,bottom:0},speed:1.4,essential:true,...(RM()?{duration:0}:{})})}
+function fitPts(pts){if(!ready||!pts.length)return;let b=new maplibregl.LngLatBounds(pts[0],pts[0]);for(const p of pts)b.extend(p);map.fitBounds(b,{padding:pad(),maxZoom:13.5,duration:RM()?0:1600})}
+function fitVisible(){const v=vis();if(!v.length)return;const pts=[ll(HOME)];for(const m of v){pts.push(ll(m));if(m.flight)pts.push(ll(AP[m.flight[1]]))}fitPts(pts)}
+function toggleIdx(){$('#app').classList.toggle('closed');setTimeout(()=>{map?.resize();place()},320)}
+function toggleView(){if(!ready)return;pitched=!pitched;map.easeTo({pitch:pitched?55:0,bearing:pitched?-17:0,duration:RM()?0:800});$('#kView span').textContent=pitched?'2D view':'3D view'}
+$('#kRe').onclick=()=>ready&&map.flyTo({center:ll(HOME),zoom:Math.max(map.getZoom(),13.5),...(RM()?{duration:0}:{})});
+$('#kMk').onclick=addMarker;$('#kX').onclick=close;$('#kWay').onclick=toggleDest;$('#kIdx').onclick=toggleIdx;$('#kView').onclick=toggleView;
+addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')){if(e.key==='Escape')e.target.blur();return}
+ const k=e.key;
+ if(k==='/'){e.preventDefault();if($('#app').classList.contains('closed'))toggleIdx();$('#q').focus()}
+ else if(k==='Escape')close();else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
+ else if(k==='q'||k==='Q')setTab(TABS[(TABS.indexOf(tab)+2)%3]);else if(k==='e'||k==='E')setTab(TABS[(TABS.indexOf(tab)+1)%3]);
+ else if(k==='ArrowDown'){e.preventDefault();step(1)}else if(k==='ArrowUp'){e.preventDefault();step(-1)}
+ else if(k==='Enter'&&sel&&!e.target.closest('button'))toggleDest()});
+addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(id&&id!==sel?.id)openId(id)});
+
+function svgImage(svg,size){return new Promise((res,rej)=>{const img=new Image(size,size);img.onload=()=>res(img);img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
+async function addIcons(){
+ const S=64;
+ for(const k of Object.keys(PT)){
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#fbfbfd" stroke="#c3cad6" stroke-width="1.5"/><g transform="translate(5.5 5.5) scale(.875)">${GLYPH[k]}</g></svg>`;
+  map.addImage('i-'+k,await svgImage(svg,S),{pixelRatio:2});
+ }
+ map.addImage('i-plane',await svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 24 24">${GLYPH.plane}</svg>`,S),{pixelRatio:2});
+}
+function boot(){
+ try{
+  map=new maplibregl.Map({container:'gl',style:missionStyle(),center:ll(HOME),zoom:2,attributionControl:{compact:true,customAttribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},maxPitch:70});
+ }catch(e){$('#load').textContent='This map needs WebGL, which this browser has turned off.';return}
+ map.on('error',e=>console.warn(e&&e.error));
+ map.on('load',async()=>{
+  await addIcons().catch(console.error);
+  map.addSource('zones',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addLayer({id:'zones',type:'circle',source:'zones',paint:{'circle-color':['get','c'],'circle-opacity':.16,'circle-stroke-color':['get','c'],'circle-stroke-width':2,'circle-stroke-opacity':.6,'circle-radius':['interpolate',['exponential',2],['zoom'],10,4,16,240],'circle-pitch-alignment':'map'}},'water-name');
+  for(const [k,v] of Object.entries(PT))map.addLayer({id:'poi-'+k,type:'symbol',source:'omt','source-layer':'poi',minzoom:v.min,filter:POIF[k],layout:{'icon-image':'i-'+k,'icon-size':['interpolate',['linear'],['zoom'],v.min,.75,17,1],'icon-allow-overlap':false,'symbol-sort-key':['get','rank'],
+   'text-field':['step',['zoom'],'',16,['coalesce',['get','name:en'],['get','name']]],'text-font':['Noto Sans Regular'],'text-size':11,'text-offset':[0,1.4],'text-anchor':'top','text-optional':true},paint:{'text-color':'#5d6577','text-halo-color':'#fff','text-halo-width':1.2,'icon-opacity':.95}});
+  map.addSource('flights',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addLayer({id:'flight-glow',type:'line',source:'flights',layout:{'line-cap':'round'},paint:{'line-color':'#1e2230','line-opacity':.25,'line-width':7}});
+  map.addLayer({id:'flight',type:'line',source:'flights',layout:{'line-cap':'round'},paint:{'line-color':['case',['==',['get','done'],1],'#9aa3b5','#4aa8ff'],'line-width':['case',['==',['get','sel'],1],4.5,3],'line-dasharray':[1.5,1.2]}});
+  map.addSource('planes',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addLayer({id:'planes',type:'symbol',source:'planes',layout:{'icon-image':'i-plane','icon-size':.8,'icon-rotate':['get','rot'],'icon-rotation-alignment':'map','icon-allow-overlap':true}});
+  map.addSource('dest',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addLayer({id:'dest-case',type:'line',source:'dest',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#1e2230','line-opacity':.35,'line-width':9}});
+  map.addLayer({id:'dest',type:'line',source:'dest',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ff4f9a','line-width':5}});
+  for(const k of Object.keys(PT)){
+   map.on('click','poi-'+k,e=>{const f=e.features&&e.features[0];if(f)showPlace(f)});
+   map.on('mouseenter','poi-'+k,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','poi-'+k,()=>map.getCanvas().style.cursor='');
+  }
+  map.on('click','flight',e=>{const id=e.features?.[0]?.properties.id;const m=ALL.find(x=>x.id===id);if(m)select(m,false)});
+  const meEl=document.createElement('div');meEl.id='me';meEl.innerHTML='<svg width="30" height="30" viewBox="0 0 30 30" aria-label="You"><circle cx="15" cy="15" r="13" fill="#1e2230" fill-opacity=".8"/><path d="M15 5l7 18-7-4.5-7 4.5z" fill="#fff" stroke-linejoin="round"/></svg>';
+  meMarker=new maplibregl.Marker({element:meEl}).setLngLat(ll(HOME)).addTo(map);
+  ready=true;$('#load').remove();
+  let aT;map.on('move',place);map.on('moveend',()=>{clearTimeout(aT);aT=setTimeout(areaName,80)});
+  map.on('rotate',()=>{meEl.firstChild.style.transform=`rotate(${-map.getBearing()}deg)`});
+  render();
+  const hid=location.hash.slice(1),first=M.find(m=>status(m)!=='done')||M[0];
+  // open on the globe, then fly into this week's missions
+  setTimeout(()=>{if(ALL.some(m=>m.id===hid))openId(hid);else{fitVisible();if(first)setTimeout(()=>select(first,true),1800)}},400);
+ });
+}
+setRange(mon,addD(mon,7),'week');syncKeys();
+if(window.maplibregl)boot();else{$('#load').textContent='The map library did not load. Check your connection and reload.'}
+}

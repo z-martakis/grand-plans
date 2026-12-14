@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grand Plans: my calendar as an open-world map</title>
+<meta name="description" content="An interactive calendar that turns events into game-style missions on a live world map, with flights, real places, and a date filter.">
+<meta property="og:title" content="Grand Plans">
+<meta property="og:description" content="My calendar, reimagined as an open-world game map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css" rel="stylesheet">
+<link href="style.css" rel="stylesheet">
+</head>
+<body>
+<div id="app">
+ <aside id="panel" aria-label="Index">
+  <div id="head"><h1>This week</h1><p id="range">Your calendar, as missions</p>
+   <div id="when"><button id="prev" aria-label="Previous dates">‹</button><select id="preset" aria-label="Date range"></select><button id="next" aria-label="Next dates">›</button></div>
+   <div id="cust" hidden><label>From<input type="date" id="from"></label><label>To<input type="date" id="to"></label></div></div>
+  <nav id="rail" aria-label="Mission types"></nav>
+  <div id="list">
+   <input id="q" type="search" placeholder="Search missions" aria-label="Search missions" autocomplete="off">
+   <div id="days" role="group" aria-label="Day"></div>
+   <div id="missions"></div>
+   <p id="note">Sample missions. Your Google Calendar plugs in next.</p>
+  </div>
+ </aside>
+ <main id="map">
+  <div id="gl"></div>
+  <div id="load">Loading the world…</div>
+  <div id="ring" aria-hidden="true"></div>
+  <div id="edge"></div>
+  <div id="card" role="dialog" aria-live="polite"></div>
+  <div id="tabs" role="tablist" aria-label="Views"><kbd aria-hidden="true">Q</kbd><button class="tab" role="tab" id="t-map" aria-selected="true">Map</button><button class="tab" role="tab" id="t-brief" aria-selected="false">Brief</button><button class="tab" role="tab" id="t-prog" aria-selected="false">Progress</button><kbd aria-hidden="true">E</kbd></div>
+  <div id="tl"><div id="clock"></div><button id="cur"></button></div>
+  <div id="hud"></div>
+  <div id="area" aria-live="polite"></div>
+  <div id="sheet" role="tabpanel"></div>
+  <div id="toast" role="status"></div>
+  <div id="err" role="alert"></div>
+  <div id="keys">
+   <button id="kIdx"><span>Index</span><kbd>I</kbd></button>
+   <button id="kView"><span>3D view</span><kbd>V</kbd></button>
+   <button id="kRe"><span>Recenter</span><kbd>R</kbd></button>
+   <button id="kMk"><span>Add marker</span><kbd>M</kbd></button>
+   <button id="kWay"><span>Set destination</span><kbd>↵</kbd></button>
+   <button id="kX"><span>Close</span><kbd>Esc</kbd></button>
+  </div>
+ </main>
+</div>
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="data.js"></script>
+<script src="mapstyle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
