@@ -2,4 +2,4 @@
 // (z-martakis.github.io), so it is safe to publish. Leave empty to use free OpenStreetMap routing and estimates.
 // googleClientId: an OAuth "Web application" client ID from Google Cloud with https://z-martakis.github.io as an
 // authorized JavaScript origin. It is public by design; only accounts you add as test users can sign in.
-window.GP_CONFIG={hereKey:'ycCBl9ZjS5ba2LdAbiqLfYWH4PBZ1nsDMcgd47RRJYw',googleClientId:''};
+window.GP_CONFIG={hereKey:'ycCBl9ZjS5ba2LdAbiqLfYWH4PBZ1nsDMcgd47RRJYw',googleClientId:'205311531000-qpgpiu2gfgu55sueo1nados75eu4qjp4.apps.googleusercontent.com'};
