@@ -34,6 +34,7 @@ for(const m of ALL){
  if(m.flight){const a=AP[m.flight[0]],b=AP[m.flight[1]];m.lat=a.lat;m.lon=a.lon;m.place=`${a.n} → ${b.n} · ${a.city} to ${b.city}`}
 }
 ALL.sort((a,b)=>a.start-b.start);
+for(const m of ALL){let best=null,bd=80;for(const [n,lat,lon] of MM.cities){const d=miles(m,{lat,lon});if(d<bd){bd=d;best=n}}m.city=best||m.place.split(',').pop().trim()}
 const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const dayOf=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
 const sd=d=>d.toLocaleDateString([], {month:'short',day:'numeric'});
@@ -146,14 +147,15 @@ function flightData(){
 function destData(){if(!dest)return {type:'FeatureCollection',features:[]};return {type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:gc(HOME,dest,48)}}]}}
 function drawPins(){
  if(!ready)return;
- for(const p of pinMarkers)p.remove();pinMarkers=[];
+ for(const p of pinMarkers)p.mk.remove();pinMarkers=[];
  for(const m of vis()){
   const el=document.createElement('button');
   el.className=`pin ${status(m)} ${m.main?'':'side'} ${sel===m?'sel':''} ${dest===m?'dest':''}`;el.dataset.id=m.id;el.style.setProperty('--c',TYPES[m.type].c);el.setAttribute('aria-label',m.title);
   el.innerHTML=`<span class="tt">${esc(m.title)} · ${fmtMi(miles(HOME,m))}</span>${seen.has(m.id)?'':'<i class="nw"></i>'}<span class="h"><span>${status(m)==='done'?'✓':esc(m.mono)}</span></span><span class="d">${dest===m?'Destination ':''}${fmtMi(miles(HOME,m))}</span>`;
   el.addEventListener('click',e=>{e.stopPropagation();select(m,false)});
-  pinMarkers.push(new maplibregl.Marker({element:el,anchor:'bottom',offset:[0,0]}).setLngLat(ll(m)).addTo(map));
+  pinMarkers.push({m,el,mk:new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(ll(m)).addTo(map)});
  }
+ cluKey='';cluster();
  for(const k of markMarkers)k.remove();markMarkers=marks.map((k,i)=>{const el=document.createElement('button');el.className='mk';el.title='Your marker. Click to remove';el.setAttribute('aria-label',`Your marker ${i+1}, click to remove`);
   el.innerHTML='<svg width="26" height="32" viewBox="0 0 26 32"><path d="M13 31s11-11 11-18A11 11 0 0 0 2 13c0 7 11 18 11 18z" fill="#ffc93c" stroke="#1e2230" stroke-width="2"/><circle cx="13" cy="13" r="4" fill="#1e2230"/></svg>';
   el.addEventListener('click',e=>{e.stopPropagation();marks.splice(i,1);store.set('mm-marks',marks);toast('Marker removed');drawPins()});
@@ -162,6 +164,27 @@ function drawPins(){
  const live=vis().filter(m=>status(m)==='live'&&!m.flight);
  map.getSource('zones').setData({type:'FeatureCollection',features:live.map(m=>({type:'Feature',properties:{c:TYPES[m.type].c},geometry:{type:'Point',coordinates:ll(m)}}))});
  place();
+}
+// Group pins that would overlap on screen into one badge per city, like a zoomed-out game map
+let cluMarkers=[],cluKey='';
+function cluster(){
+ if(!ready)return;const R2=46,groups=[];
+ for(const p of pinMarkers){const pt=map.project(ll(p.m));let g=groups.find(g=>sel!==p.m&&!g.locked&&Math.hypot(g.x-pt.x,g.y-pt.y)<R2);
+  if(sel===p.m)g=null;
+  if(g){g.items.push(p)}else groups.push({x:pt.x,y:pt.y,items:[p],locked:sel===p.m})}
+ const key=groups.map(g=>g.items.map(p=>p.m.id).join('+')).join('|');
+ if(key===cluKey)return;cluKey=key;
+ for(const c of cluMarkers)c.remove();cluMarkers=[];
+ for(const g of groups){
+  const solo=g.items.length===1;for(const p of g.items)p.el.style.visibility=solo?'':'hidden';
+  if(solo)continue;
+  const ms=g.items.map(p=>p.m),city=[...new Set(ms.map(m=>m.city))];
+  const el=document.createElement('button');el.className='clu';el.setAttribute('aria-label',`${ms.length} missions in ${city.join(', ')}. Zoom in`);
+  el.innerHTML=`<span class="stk">${ms.slice(0,4).map(m=>`<span class="${m.main?'':'side'}" style="--c:${TYPES[m.type].c}">${esc(m.mono)}</span>`).join('')}<b>${ms.length}</b></span><span class="cn">${esc(city.length>1?city[0]+' +'+(city.length-1):city[0])}</span>`;
+  el.addEventListener('click',e=>{e.stopPropagation();const pts=ms.map(ll);if(pts.every(p=>p[0]===pts[0][0]&&p[1]===pts[0][1]))map.flyTo({center:pts[0],zoom:map.getZoom()+3});else fitPts(pts)});
+  const lon=ms.reduce((s,m)=>s+m.lon,0)/ms.length,lat=ms.reduce((s,m)=>s+m.lat,0)/ms.length;
+  cluMarkers.push(new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([lon,lat]).addTo(map));
+ }
 }
 function boxM(){return $('#map').getBoundingClientRect()}
 function place(){
@@ -275,7 +298,7 @@ function boot(){
   const meEl=document.createElement('div');meEl.id='me';meEl.innerHTML='<svg width="30" height="30" viewBox="0 0 30 30" aria-label="You"><circle cx="15" cy="15" r="13" fill="#1e2230" fill-opacity=".8"/><path d="M15 5l7 18-7-4.5-7 4.5z" fill="#fff" stroke-linejoin="round"/></svg>';
   meMarker=new maplibregl.Marker({element:meEl}).setLngLat(ll(HOME)).addTo(map);
   ready=true;$('#load').remove();
-  let aT;map.on('move',place);map.on('moveend',()=>{clearTimeout(aT);aT=setTimeout(areaName,80)});
+  let aT,cT=0;map.on('move',()=>{place();const t=performance.now();if(t-cT>120){cT=t;cluster()}});map.on('moveend',cluster);map.on('moveend',()=>{clearTimeout(aT);aT=setTimeout(areaName,80)});
   map.on('rotate',()=>{meEl.firstChild.style.transform=`rotate(${-map.getBearing()}deg)`});
   render();
   const hid=location.hash.slice(1),first=M.find(m=>status(m)!=='done')||M[0];

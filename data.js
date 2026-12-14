@@ -11,6 +11,7 @@ window.MM = {
   LIS: {n: 'LIS', city: 'Lisbon', lat: 38.7742, lon: -9.1342},
   BCN: {n: 'BCN', city: 'Barcelona', lat: 41.2974, lon: 2.0833}
  },
+ cities: [['New York',40.7128,-74.006],['Miami',25.7617,-80.1918],['Orlando',28.5384,-81.3789],['Boston',42.3601,-71.0589],['Lisbon',38.7223,-9.1393],['Barcelona',41.3874,2.1686]],
  missions: [
   {id:'clock',d:0,t:'9:00',type:'work',main:1,mono:'W',title:'Clock In',brief:'Monday stand-up at nine. Show up, look sharp and get the numbers moving.',place:'Office, Bryant Park',lat:40.7536,lon:-73.9832,len:8},
   {id:'leg',d:1,t:'7:00',type:'fit',main:0,mono:'L',title:'Leg Day',brief:'Coach is waiting at the piers. Nobody skips leg day on this crew.',place:'Chelsea Piers Fitness',lat:40.7465,lon:-74.0083,len:1},
