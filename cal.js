@@ -220,8 +220,8 @@ async function aiWrite(data,progress){
 function ui(){
  const note=document.getElementById('note');if(!note)return;
  const set=()=>{note.innerHTML=CAL.source==='mine'
-  ?`<b>Your Google Calendar</b> · synced ${ago(CAL.synced)} <button id="calGo" type="button">Calendar</button>`
-  :`<b>Demo missions.</b> Names are made up. <button id="calGo" type="button">Use my calendar</button>`;
+  ?`<span><b>Your Google Calendar</b> · synced ${ago(CAL.synced)}</span><button id="calGo" type="button">Calendar</button>`
+  :`<span><b>Demo missions.</b> Names are made up.</span><button id="calGo" type="button">Use my calendar</button>`;
   note.querySelector('#calGo').onclick=()=>toggle(true)};
  set();
  const p=document.createElement('div');p.id='calp';p.setAttribute('role','dialog');p.setAttribute('aria-label','Calendar');
