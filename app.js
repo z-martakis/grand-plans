@@ -727,16 +727,36 @@ function toggleYir(on){const old=$('#yir');on=on??!old;if(!on){if(old){old.class
  show(yirYear);requestAnimationFrame(()=>el.classList.add('on'));$('#yX').focus()}
 
 /* ---------- Wrapped: story slides for one year ---------- */
+function wrapX(S,y){ // extra Wrapped facts: rhythm, biggest week, firsts and lasts, flight map, what's next
+ const L=S.L,DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],wd=[0,0,0,0,0,0,0];for(const m of L)wd[m.start.getDay()]++;
+ const top=wd.indexOf(Math.max(...wd)),hrs=L.filter(m=>!m.flight).map(m=>m.start.getHours()+m.start.getMinutes()/60).sort((a,b)=>a-b),med=hrs.length?hrs[hrs.length>>1]:12;
+ const clock=med<10?['The Early Bird','Your missions start before most people finish coffee.']:med<17?['The Day Shift','You get it done while the sun is up.']:med<20?['After Hours','Your day really starts after work.']:['The Night Owl','The city is yours after dark.'];
+ const wk={};for(const m of L){const d=new Date(m.start);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));const k=+d;wk[k]=(wk[k]||0)+1}
+ const bw=Object.entries(wk).sort((a,b)=>b[1]-a[1])[0],bwd=bw?new Date(+bw[0]):null;
+ const now=new Date(),next=ALL.filter(m=>m.start>now&&(!y||m.start.getFullYear()>=y)),nx=next.find(m=>m.main)||next[0];
+ let fmap='';const fl=S.fl.slice(0,40);if(fl.length){const pts=fl.flatMap(m=>[AP[m.flight[0]],AP[m.flight[1]]]);
+  let x0=Math.min(...pts.map(p=>p.lon)),x1=Math.max(...pts.map(p=>p.lon)),y0=Math.min(...pts.map(p=>p.lat)),y1=Math.max(...pts.map(p=>p.lat));const pad=Math.max(4,(x1-x0)*.12,(y1-y0)*.12);x0-=pad;x1+=pad;y0-=pad;y1+=pad;
+  const W=460,H=280,k=Math.min(W/(x1-x0),H/((y1-y0)*1.25)),ox=(W-(x1-x0)*k)/2,oy=(H-(y1-y0)*1.25*k)/2,X=p=>ox+(p.lon-x0)*k,Y=p=>oy+(y1-p.lat)*1.25*k;
+  const seen={};const arcs=fl.map((m,i)=>{const a=AP[m.flight[0]],b=AP[m.flight[1]],ax=X(a),ay=Y(a),bx=X(b),by=Y(b),mx=(ax+bx)/2+(ay-by)*.22,my=(ay+by)/2+(bx-ax)*.22;seen[m.flight[0]]=a;seen[m.flight[1]]=b;
+   return `<path d="M${ax.toFixed(1)} ${ay.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}" pathLength="1" style="--i:${i}"/>`}).join('');
+  const dots=Object.entries(seen).map(([c,p])=>`<g transform="translate(${X(p).toFixed(1)} ${Y(p).toFixed(1)})"><circle r="5"/><text y="-10">${esc(c)}</text></g>`).join('');
+  fmap=`<svg class="wfly" viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of your ${fl.length} flights">${arcs}${dots}</svg>`}
+ return {wd,DAYS,top,clock,bw,bwd,next,nx,fmap,first:L[0],last:L[L.length-1]}}
 function wrapped(y){const S=yirStats(y);if(!S.L.length)return;const lab=y?String(y):'My years';
- const P=S.top?PERSONA[S.top[0]]:null,c0=S.top?TYPES[S.top[0]].c:'#ff4f9a';
+ const P=S.top?PERSONA[S.top[0]]:null,c0=S.top?TYPES[S.top[0]].c:'#ff4f9a',X=wrapX(S,y),wmx=Math.max(1,...X.wd),dS=d=>d.toLocaleDateString([],{month:'short',day:'numeric'});
  const slides=[
   {c:'#ff4f9a',h:`<small>${lab}</small><h2>Your year<br>in missions</h2><p>Let's look back at everything you planned.</p>`},
   {c:'#a48bff',h:`<small>You took on</small><b class="huge" data-n="${S.L.length}">0</b><h2>missions</h2><p>${S.story} story missions. ${S.done} complete so far.</p>`},
   ...(S.fl.length?[{c:'#4aa8ff',h:`<small>You flew</small><b class="huge" data-n="${Math.round(S.air)}">0</b><h2>miles</h2><p>${S.fl.length} flight${S.fl.length===1?'':'s'}. That's ${(S.air/24901).toFixed(S.air>24901?1:2)} times around the Earth.</p>`}]:[]),
+  ...(X.fmap?[{c:'#4aa8ff',h:`<small>Your year in the air</small>${X.fmap}<p>${S.fl.length} flight${S.fl.length===1?'':'s'}, every route replayed.</p>`}]:[]),
   {c:'#19c2a8',h:`<small>Your top cities</small><ol class="wl">${S.cities.slice(0,5).map(([n,k],i)=>`<li style="--i:${i}"><b>${i+1}</b>${esc(n)}<span>${k}</span></li>`).join('')}</ol>`},
   ...(S.busy[0]&&S.busy[1]?[{c:'#ffb020',h:`<small>Your busiest month</small><h2>${esc(moL(S.busy[0]))}</h2><div class="wmon">${S.months.map(([d,n])=>`<i class="${d===S.busy[0]?'on':''}" style="--h:${n/S.mx}" title="${esc(moS(d))}: ${n}"></i>`).join('')}</div><p>${S.busy[1]} missions in one month.</p>`}]:[]),
-  ...(S.fav?[{c:'#ff8a3d',h:`<small>Your favorite spot</small><h2>${esc(S.fav[0])}</h2><p>You went ${S.fav[1]} time${S.fav[1]===1?'':'s'}.</p>`}]:[]),
+  {c:'#7ad36b',h:`<small>Your rhythm</small><h2>${esc(X.clock[0])}</h2><div class="wmon wwd">${X.wd.map((n,k)=>`<i class="${k===X.top?'on':''}" style="--h:${n/wmx}"><em>${X.DAYS[k][0]}</em></i>`).join('')}</div><p>${esc(X.clock[1])} ${['Sundays','Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays'][X.top]} are your busiest day.</p>`},
+  ...(X.bw&&X.bw[1]>2?[{c:'#ffb020',h:`<small>Your biggest week</small><b class="huge" data-n="${X.bw[1]}">0</b><h2>missions in 7 days</h2><p>The week of ${esc(dS(X.bwd))}. Legendary.</p>`}]:[]),
+  ...(S.fav&&S.fav[1]>1?[{c:'#ff8a3d',h:`<small>Your favorite spot</small><h2>${esc(S.fav[0])}</h2><p>You went ${S.fav[1]} time${S.fav[1]===1?'':'s'}.</p>`}]:[]),
   ...(P?[{c:c0,h:`<small>Your mission type</small><h2>${P[0]}</h2><p>${P[1]} ${Math.round(100*S.top[1]/S.L.length)}% of your missions were ${TYPES[S.top[0]].n.toLowerCase()}.</p>`}]:[]),
+  ...(S.L.length>2?[{c:'#a48bff',h:`<small>Firsts and lasts</small><div class="wfl"><div><span>First mission · ${esc(dS(X.first.start))}</span><b>${esc(X.first.title)}</b></div><div><span>Latest mission · ${esc(dS(X.last.start))}</span><b>${esc(X.last.title)}</b></div></div>`}]:[]),
+  ...(X.nx?[{c:'#19c2a8',h:`<small>Coming up</small><b class="huge" data-n="${X.next.length}">0</b><h2>missions ahead</h2><p>Next up: <b>${esc(X.nx.title)}</b>, ${esc(dS(X.nx.start))}${X.nx.flight?' to '+esc(AP[X.nx.flight[1]].city):X.nx.city?' in '+esc(X.nx.city):''}. The story continues.</p>`}]:[]),
   {c:'#ff4f9a',fin:1,h:`<div class="wcard"><small>Grand Theft Agenda · ${lab}</small><h2>${P?P[0]:'My year'}</h2><ul><li><b>${S.L.length.toLocaleString()}</b>missions</li><li><b>${Math.round(S.air).toLocaleString()}</b>miles flown</li><li><b>${S.cities.length}</b>cities</li><li><b>${S.busy[0]?esc(moS(S.busy[0])):'-'}</b>busiest month</li></ul>${S.cities[0]?`<p>Top city: <b>${esc(S.cities[0][0])}</b></p>`:''}</div><div class="wact"><button id="wSave">Save image</button><button id="wShare">Share link</button><button id="wAgain">Watch again</button></div>`}];
  const el=document.createElement('div');el.id='wrap';el.setAttribute('role','dialog');el.setAttribute('aria-label',lab+' wrapped');
  el.innerHTML=`<div class="wbars">${slides.map(()=>'<i><u></u></i>').join('')}</div><button class="x" id="wX" aria-label="Close">✕</button><div class="wslide"></div><button class="wnav wp" aria-label="Previous"></button><button class="wnav wn" aria-label="Next"></button>`;
