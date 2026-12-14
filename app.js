@@ -322,7 +322,7 @@ function select(m,fly){
  render();syncKeys();
  if(fly)flyTo(m);else place();
  $('#cx').onclick=close;$('#cw').onclick=toggleDest;
- $('#cd').onclick=()=>{doneSet.has(m.id)?doneSet.delete(m.id):doneSet.add(m.id);store.set('mm-done',[...doneSet]);toast(doneSet.has(m.id)?'Mission complete':'Mission back on the list');select(m,false)};
+ $('#cd').onclick=()=>{doneSet.has(m.id)?doneSet.delete(m.id):doneSet.add(m.id);store.set('mm-done',[...doneSet]);if(doneSet.has(m.id))passed(m);else toast('Mission back on the list');select(m,false)};
  $('#cs').onclick=async()=>{const u=location.href.split('#')[0]+'#'+m.id;try{await navigator.clipboard.writeText(u);toast('Mission link copied')}catch(e){toast('Copy this link: '+u)}};
  try{history.replaceState(null,'','#'+m.id)}catch(e){}
 }
@@ -504,7 +504,8 @@ function boot(){
   render();
   const hid=location.hash.slice(1),first=M.find(m=>status(m)!=='done')||M[0];
   // open on the globe, then fly into this week's missions
-  setTimeout(()=>{if(ALL.some(m=>m.id===hid))openId(hid);else{fitVisible();if(first)setTimeout(()=>select(first,true),1800)}},400);
+  const go=()=>{if(ALL.some(m=>m.id===hid))openId(hid);else{fitVisible();if(first)setTimeout(()=>select(first,true),1800)}};
+  if(!hid&&wantIntro())intro(go);else setTimeout(go,400);
  });
 }
 // Transit network (subway, PATH, LIRR, Metro-North, NJ Transit from open GTFS data) and the trip panel:
@@ -634,6 +635,35 @@ function toggleLoc(on){const p=$('#locp');on=on??!p.classList.contains('on');p.c
   catch(err){locMsg('Search is unavailable right now. Drag the arrow instead.')}};
 }
 $('#kLoc').onclick=()=>toggleLoc();
+/* ---------- cinematic intro and mission complete banner ---------- */
+let introEl=null;
+function introShow(){try{sessionStorage.setItem('gp-intro','1')}catch(e){}
+ const cities=new Set(M.map(m=>m.city)).size,story=M.filter(m=>m.main).length;
+ const el=introEl=document.createElement('div');el.id='intro';el.setAttribute('role','status');
+ el.innerHTML=`<div class="in"><small>${window.CAL&&CAL.source==='mine'?'My calendar':'A calendar'}, reimagined as an open world</small><h1><span>Grand</span> <span>Plans</span></h1><p>${M.length} mission${M.length===1?'':'s'} ${rangeLabel().toLowerCase()} · ${story} story · ${cities} cit${cities===1?'y':'ies'}</p></div><button id="inSkip" type="button">Skip intro <kbd>Esc</kbd></button>`;
+ document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('on'));
+ el.skip=false;const key=e=>{e.preventDefault();e.stopPropagation();el.skip=true;el.end&&el.end()};
+ el.key=key;addEventListener('keydown',key,true);el.onclick=key;
+ el.fail=setTimeout(()=>{if(!ready){el.skip=true;introHide()}},12000)} // the map is slow: don't hold the page hostage
+function introHide(){const el=introEl;if(!el||el.gone)return;el.gone=true;clearTimeout(el.fail);removeEventListener('keydown',el.key,true);el.classList.add('out');setTimeout(()=>el.remove(),RM()?0:700)}
+function wantIntro(){return !!introEl}
+function intro(done){const el=introEl;let over=false,t1=0,t2=0;
+ const end=el.end=()=>{if(over)return;over=true;map.stop();clearTimeout(t1);clearTimeout(t2);introHide();done()};
+ if(el.skip||el.gone)return end();
+ if(RM()){t1=setTimeout(end,1500);return}
+ // a slow turn of the globe, then a dive into home
+ map.jumpTo({center:[HOME.lon+110,HOME.lat*.4],zoom:1.4,pitch:0,bearing:0});
+ map.easeTo({center:[HOME.lon+20,HOME.lat*.8],zoom:1.7,duration:2400,easing:t=>t});
+ t1=setTimeout(()=>{if(!over)map.flyTo({center:ll(HOME),zoom:12.2,pitch:50,bearing:-20,duration:3800,curve:1.6,essential:true})},2400);
+ t2=setTimeout(()=>{if(!over){map.easeTo({pitch:0,bearing:0,duration:900});end()}},6400);
+}
+let pT;function passed(m){let el=$('#passed');if(!el){el=document.createElement('div');el.id='passed';el.setAttribute('role','status');document.body.appendChild(el);el.onclick=()=>el.classList.remove('on')}
+ const wk=M.filter(x=>!!x.main===!!m.main),n=wk.filter(x=>status(x)==='done').length;
+ el.style.setProperty('--c',TYPES[m.type].c);
+ el.innerHTML=`<div class="pb"><small>${m.main?'Story':'Optional'} mission</small><b>Mission complete</b><span>${esc(m.title)}</span><em>${n} of ${wk.length} ${m.main?'story':'optional'} missions done ${rangeLabel().toLowerCase()}</em></div>`;
+ el.classList.remove('on');void el.offsetWidth;el.classList.add('on');clearTimeout(pT);pT=setTimeout(()=>el.classList.remove('on'),3200)}
+
 setRange(mon,addD(mon,7),'week');syncKeys();
+{const q=new URLSearchParams(location.search);let want=false;try{want=!sessionStorage.getItem('gp-intro')}catch(e){}if(q.has('intro'))want=q.get('intro')!=='0';if(want&&!location.hash)introShow()}
 if(window.maplibregl)boot();else{$('#load').textContent='The map library did not load. Check your connection and reload.'}
 }
