@@ -446,7 +446,7 @@ $('#kMk').onclick=addMarker;$('#kNet').onclick=()=>{netAuto=false;setNet(!netOn)
 addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')){if(e.key==='Escape')e.target.blur();return}
  const k=e.key;
  if(k==='/'){e.preventDefault();if($('#app').classList.contains('closed'))toggleIdx();$('#q').focus()}
- else if(k==='Escape'){if($('#yir'))toggleYir(false);else if($('#locp').classList.contains('on'))toggleLoc(false);else close()}else if(k==='y'||k==='Y')toggleYir();else if(k==='p'||k==='P')replayIntro();else if(k==='l'||k==='L')toggleLoc();else if(k==='t'||k==='T'){netAuto=false;setNet(!netOn)}else if(/^[1-5]$/.test(k)&&dest&&!dest.flight){const m=modesFor()[+k-1];if(m)setMode(m)}else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
+ else if(k==='Escape'){if($('#help'))toggleHelp(false);else if($('#yir'))toggleYir(false);else if($('#locp').classList.contains('on'))toggleLoc(false);else close()}else if(k==='?')toggleHelp();else if(k==='y'||k==='Y')toggleYir();else if(k==='p'||k==='P')replayIntro();else if(k==='l'||k==='L')toggleLoc();else if(k==='t'||k==='T'){netAuto=false;setNet(!netOn)}else if(/^[1-5]$/.test(k)&&dest&&!dest.flight){const m=modesFor()[+k-1];if(m)setMode(m)}else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
  else if(k==='q'||k==='Q')setTab(TABS[(TABS.indexOf(tab)+2)%3]);else if(k==='e'||k==='E')setTab(TABS[(TABS.indexOf(tab)+1)%3]);
  else if(k==='ArrowDown'){e.preventDefault();step(1)}else if(k==='ArrowUp'){e.preventDefault();step(-1)}
  else if(k==='Enter'&&(sel||dest)&&!e.target.closest('button'))$('#kWay').click()});
@@ -466,6 +466,7 @@ function boot(){
   map=new maplibregl.Map({container:'gl',style:missionStyle(),center:ll(HOME),zoom:2,attributionControl:{compact:true,customAttribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Transit: MTA, PATH, NJ Transit GTFS · Routing: HERE, OSRM'},maxPitch:70});
  }catch(e){$('#load').textContent='This map needs WebGL, which this browser has turned off.';return}
  map.on('error',e=>console.warn(e&&e.error));
+ setTimeout(()=>{if(!ready&&$('#load'))$('#load').innerHTML='<span style="max-width:340px;text-align:center;line-height:1.3">The map is taking longer than usual. Your missions are in the list, and the map will appear as soon as it loads.</span>'},15000);
  map.on('load',async()=>{
   await addIcons().catch(console.error);
   map.addSource('zones',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
@@ -506,7 +507,8 @@ function boot(){
   const hid=location.hash.slice(1),first=M.find(m=>status(m)!=='done')||M[0];
   // open on the globe, then fly into this week's missions
   const go=()=>{if(ALL.some(m=>m.id===hid))openId(hid);else{fitVisible();if(first)setTimeout(()=>{if(!$('#intro')&&!sel&&!dest)select(first,true)},1800)}};
-  if(!hid&&wantIntro())intro(go);else setTimeout(go,400);
+  const go2=()=>{go();if(!store.get('gp-howto',0)&&!hid)setTimeout(()=>{if(!$('#intro')&&!$('#yir')&&!$('#calp.on'))toggleHelp(true)},2600)};
+  if(!hid&&wantIntro())intro(go2);else setTimeout(go2,400);
  });
 }
 // Transit network (subway, PATH, LIRR, Metro-North, NJ Transit from open GTFS data) and the trip panel:
@@ -709,6 +711,17 @@ function toggleYir(on){const old=$('#yir');on=on??!old;if(!on){if(old){old.class
  const nums=[...el.querySelectorAll('[data-n]')];if(RM()){nums.forEach(b=>b.textContent=(+b.dataset.n).toLocaleString());return}
  const t0=performance.now(),step=t=>{const f=Math.min(1,(t-t0)/1400),e=1-Math.pow(1-f,3);for(const b of nums)b.textContent=Math.round(+b.dataset.n*e).toLocaleString();if(f<1&&el.isConnected)requestAnimationFrame(step)};requestAnimationFrame(step)}
 $('#kYir').onclick=()=>toggleYir();$('#kIntro').onclick=()=>replayIntro();
+
+/* ---------- how to play ---------- */
+function toggleHelp(on){const old=$('#help');on=on??!old;if(!on){if(old){old.remove();store.set('gp-howto',1)}return}if(old)return;
+ const touch=matchMedia('(pointer:coarse)').matches;
+ const K=[['Click a pin or a mission','Open its mission card',''],['Set destination','Live routes by car, transit, bike and foot','↵'],['Map · Brief · Progress','Switch views','Q E'],['Index','Show or hide the mission list','I'],['Year in review','Your year in numbers','Y'],['Replay intro','Play the opening again','P'],['My location','Use GPS, search an address or drag your arrow','L'],['Transit map','Subway, PATH and rail lines','T'],['Calendar','Demo missions or your own Google Calendar','C'],['Recenter','Fly back to where you are','R'],['3D view','Tilt the map','V']];
+ const el=document.createElement('div');el.id='help';el.setAttribute('role','dialog');el.setAttribute('aria-label','How to play');
+ el.innerHTML=`<div class="hw"><small>Welcome to Grand Plans</small><h2>How to play</h2><p>Every event on the calendar is a mission pinned where it happens. <b>Story</b> missions are the big moments, <b>optional</b> ones are everything else.${touch?' Tap a pin to open it, and use the buttons along the bottom of the map.':''}</p>
+  <ul>${K.map(([a,b,k])=>`<li>${k&&!touch?`<span class="hk">${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}</span>`:'<span class="hk"></span>'}<b>${a}</b><span>${b}</span></li>`).join('')}</ul>
+  <button id="hGo" class="pri">Start exploring</button></div>`;
+ document.body.appendChild(el);el.addEventListener('click',e=>{if(e.target===el||e.target.closest('#hGo'))toggleHelp(false)});$('#hGo').focus()}
+$('#kHelp').onclick=()=>toggleHelp();
 
 setRange(mon,addD(mon,7),'week');syncKeys();
 {const q=new URLSearchParams(location.search);let want=false;try{want=!sessionStorage.getItem('gp-intro')}catch(e){}if(q.has('intro'))want=q.get('intro')!=='0';if(want&&!location.hash)introShow()}
