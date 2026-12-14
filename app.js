@@ -253,7 +253,7 @@ function close(){if(tab!=='map')return setTab('map');sel=null;$('#card').classLi
 function toggleDest(){if(!sel)return;const same=dest&&dest.lat===sel.lat&&dest.lon===sel.lon;dest=same?null:sel;
  if(dest){ // get the card out of the way and show the whole route, like a GPS
   sel=null;$('#card').classList.remove('on');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
-  routes={};mode=store.get('mm-mode',null);render();syncKeys();routeBar();fitRoute();if(!dest.flight)planRoutes();
+  routes={};mode=store.get('mm-mode',null);render();syncKeys();routeBar();fitRoute();if(!dest.flight)planRoutes();autoNet();
  }else{toast('Destination removed');routeBar();if(sel.poi){$('#cw').textContent='Set destination';drawPins()}else select(sel,false)}}
 // ---- Transit options: drive, rideshare, subway, bike, walk ----
 // Drive, bike and walk follow real streets via the free OSRM servers at routing.openstreetmap.de (OpenStreetMap data).
@@ -279,15 +279,15 @@ function estimate(k,o){const d=miles(o,dest),line=gc(o,dest,24);
  if(k==='subway'){const walk=Math.min(d,.5)*2/3*60; // walk to and from stations
   return {line,min:walk+5+d*1.25/17*60,mi:d*1.25,est:1}}
  const mph=MODES[k==='ride'?'drive':k].mph,f=k==='walk'?1.25:1.3;return {line,min:d*f/mph*60+(k==='ride'?5:0),mi:d*f,est:1}}
-async function osrm(k,o){const prof=MODES[k].p,u=`https://routing.openstreetmap.de/${prof}/route/v1/driving/${o.lon},${o.lat};${dest.lon},${dest.lat}?overview=full&geometries=geojson`;
+async function osrm(k,o){const prof=MODES[k].p,u=`https://routing.openstreetmap.de/${prof}/route/v1/driving/${o.lon},${o.lat};${dest.lon},${dest.lat}?overview=full&geometries=geojson&steps=true`;
  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),8000);
  try{const r=await fetch(u,{signal:ctl.signal});const j=await r.json();const rt=j.routes&&j.routes[0];if(!rt)throw 0;
-  return {line:rt.geometry.coordinates,min:rt.duration/60,mi:rt.distance/1609.34}}finally{clearTimeout(t)}}
+  return {line:rt.geometry.coordinates,min:rt.duration/60,mi:rt.distance/1609.34,steps:osrmSteps(rt)}}finally{clearTimeout(t)}}
 // fill routes[] for every mode; real streets where possible, estimates otherwise
 // fill routes[] for every mode: live HERE data when a key is set, else real streets from OSRM, else estimates
 async function planRoutes(refresh){const id=++routeReq,o=origin(),key=`${o.lat},${o.lon}>${dest.lat},${dest.lon}`;
- if(!refresh){if(routes.key===key)return;routes={key};for(const k of modesFor())routes[k]=estimate(k,o);routeBar();drawRoute()}
- const done=(k,r)=>{if(id!==routeReq||!dest)return;routes[k]=r;if(k==='drive'&&routes.ride)routes.ride={...r,min:r.min+5};
+ if(!refresh){if(routes.key===key)return;routes={key};altSel=0;for(const k of modesFor())routes[k]=estimate(k,o);routeBar();drawRoute()}
+ const done=(k,r)=>{if(id!==routeReq||!dest)return;if(k==='subway'&&r.alts){if(refresh&&routes.subway&&routes.subway.alts)altSel=Math.min(altSel,r.alts.length-1);else altSel=r.alts.indexOf(r.alts.slice().sort((a,b)=>a.end-b.end)[0]);r={...r.alts[altSel],alts:r.alts}}routes[k]=r;if(k==='drive'&&routes.ride)routes.ride={...r,min:r.min+5};
   routeBar();if(mode===k||(k==='drive'&&mode==='ride')){drawRoute();if(!refresh)fitRoute()}};
  const live=window.LIVE&&LIVE.on(),d={lat:dest.lat,lon:dest.lon};
  const jobs=['drive','bike','walk'].filter(k=>routes[k]).map(k=>(live?LIVE.route(k,o,d).catch(()=>osrm(k,o)):osrm(k,o)).then(r=>done(k,r)).catch(()=>{}));
@@ -298,15 +298,19 @@ setInterval(()=>{if(dest&&!dest.flight&&window.LIVE&&LIVE.on()&&!document.hidden
 const mName=k=>k==='subway'&&window.LIVE&&LIVE.on()&&!metroOf(dest)?'Transit':MODES[k].n;
 const fmtMin=m=>m<60?`${Math.max(1,Math.round(m))} min`:fmtH(m/60);
 function curRoute(){return dest&&!dest.flight&&routes[mode]}
-function drawRoute(){if(!ready)return;const r=curRoute(),src=map.getSource('dest');if(!src)return;
+function drawRoute(){if(!ready)return;let r=curRoute(),src=map.getSource('dest');if(!src)return;
+ if(drawTrip())r=null;
  src.setData(r?{type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:r.line}}]}:{type:'FeatureCollection',features:[]});
  const md=MODES[mode]||MODES.drive;map.setPaintProperty('dest','line-color',md.c);map.setPaintProperty('dest','line-dasharray',md.dash||undefined);map.setPaintProperty('dest-case','line-opacity',md.dash?0:.35)}
-function setMode(k){if(!dest||dest.flight||!routes[k])return;mode=k;store.set('mm-mode',k);routeBar();drawRoute();fitRoute()}
+function setMode(k){if(!dest||dest.flight||!routes[k])return;mode=k;store.set('mm-mode',k);autoNet();routeBar();drawRoute();fitRoute()}
+let netAuto=false;
+// the transit map turns on by itself with the Subway option, and off again when it was not the person's choice
+function autoNet(){const want=!!(dest&&!dest.flight&&mode==='subway');if(want&&!netOn){netAuto=true;setNet(true)}else if(!want&&netAuto){netAuto=false;setNet(false)}}
 // hand the trip to Google Maps for live traffic and transit (free deep link, no key)
 function gmLink(){if(dest.flight)return '';const o=origin(),tm={drive:'driving',ride:'driving',subway:'transit',bike:'bicycling',walk:'walking'}[mode]||'driving';
  const u=`https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lon}&destination=${dest.lat},${dest.lon}&travelmode=${tm}`;
  return `<a id="rg" href="${u}" target="_blank" rel="noopener" title="Live directions in Google Maps" aria-label="Open live directions in Google Maps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2z"/></svg>Live</a>`}
-function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');routes={};routeReq++;return}
+function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');routes={};routeReq++;autoNet();drawTrip();return}
  const name=dest.poi?dest.n:dest.title,ic=dest.poi?dest.c:(dest.icon||'pin');let info='',chips='';
  if(dest.flight){const d=miles(AP[dest.flight[0]],AP[dest.flight[1]]);info=`${dest.flight[0]} → ${dest.flight[1]} · ${fmtMi(d)} · ${fmtH(dest.len)} flight`}
  else{if(!routes[mode])mode=defaultMode();const r=routes[mode],o=origin();
@@ -314,10 +318,11 @@ function routeBar(){const el=$('#route');if(!dest){el.classList.remove('on');rou
   if(r&&r.delay>=1)info+=` · <em class="nb tr ${r.delay>=10?'bad':''}">+${Math.round(r.delay)} min traffic</em>`;
   if(r&&r.lines&&r.lines.length)info+=` · <em class="nb">${r.lines.map(l=>`<em class="ln" style="--lc:${l.c}">${esc(l.n)}</em>`).join(' → ')}</em>${r.leave?` · <em class="nb">leaves ${r.leave.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</em>`:''}`;
   chips='<div class="modes" role="radiogroup" aria-label="How to get there">'+modesFor().map((k,i)=>{const r=routes[k];return `<button role="radio" aria-checked="${k===mode}" data-m="${k}" style="--mc:${MODES[k].c}" title="${mName(k)} (${i+1})"><svg viewBox="0 0 24 24" aria-hidden="true">${MODES[k].svg}</svg><span><b>${r?fmtMin(r.min):'…'}</b><i>${r&&r.live?'<u class="lv"></u>':''}${mName(k)}${r&&r.est?' · est.':''}</i></span></button>`}).join('')+'</div>'}
+const tp=tripPanel();el.classList.toggle('tall',/class="(alts|tturn)"/.test(tp));
  el.style.setProperty('--mc',dest.flight?'#4aa8ff':MODES[mode].c);
- el.innerHTML=`<div class="rr"><span class="ri">${ICONS.svg(ic)}</span><span class="rt"><small>Destination</small><b>${esc(name)}</b><span>${info}</span></span>${gmLink()}<button id="rd">Details</button><button id="rx" aria-label="Remove destination">✕</button></div>${chips}`;
+ el.innerHTML=`<div class="rr"><span class="ri">${ICONS.svg(ic)}</span><span class="rt"><small>Destination</small><b>${esc(name)}</b><span>${info}</span></span>${gmLink()}<button id="rd">Details</button><button id="rx" aria-label="Remove destination">✕</button></div>${chips}${tp}`;
  el.classList.add('on');
- el.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+ el.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));bindTrip(el);
  $('#rd').onclick=()=>{dest.poi?(sel=dest,$('#card').classList.add('on'),place()):select(dest,false)};
  $('#route .rt').onclick=fitRoute;$('#route .rt').title='Show the whole route';
  $('#rx').onclick=()=>{dest=null;routeBar();render();syncKeys();toast('Destination removed')}}
@@ -330,30 +335,32 @@ const pad=()=>{const w=boxM().width,b=dest?150:80;return w>620?{top:130,bottom:b
 function flyTo(m){if(!ready)return;
  if(m.flight){const pts=gc(AP[m.flight[0]],AP[m.flight[1]]);return fitPts(pts)}
  const w=boxM().width;map.flyTo({center:ll(m),zoom:Math.max(map.getZoom(),14.5),padding:{left:0,top:120,right:w>620?240:0,bottom:0},speed:1.4,essential:true,...(RM()?{duration:0}:{})})}
-function fitPts(pts){if(!ready||!pts.length)return;let b=new maplibregl.LngLatBounds(pts[0],pts[0]);for(const p of pts)b.extend(p);map.fitBounds(b,{padding:pad(),maxZoom:13.5,duration:RM()?0:1600})}
+function fitPts(pts){if(!ready||!pts.length)return;let b=new maplibregl.LngLatBounds(pts[0],pts[0]);for(const p of pts)b.extend(p);map.setPadding({top:0,bottom:0,left:0,right:0});map.fitBounds(b,{padding:pad(),maxZoom:13.5,duration:RM()?0:1600})}
 function routePts(){if(dest.flight)return gc(AP[dest.flight[0]],AP[dest.flight[1]],64);const r=curRoute();return r?r.line:gc(origin(),dest,24)}
 // Frame the whole route, endpoint to endpoint, inside the part of the map that no overlay covers
 function routePad(){const b=boxM(),vis=el=>el&&el.offsetParent!==null&&getComputedStyle(el).opacity!=='0',r=el=>el.getBoundingClientRect();
- let top=20,bottom=24,left=90,right=90;
+ let top=20,bottom=44,left=90,right=90;
  for(const id of ['#tl','#tabs','#hud']){const el=$(id);if(vis(el))top=Math.max(top,r(el).bottom-b.top+16)}
  top+=62; // pins and the "Destination" tag stand above their point
- const rt=$('#route');if(rt.classList.contains('on'))bottom=Math.max(bottom,b.bottom-r(rt).top+28);
+ const rt=$('#route');if(rt.classList.contains('on')){const q=r(rt);
+  if(q.height>b.height*.4&&q.right-b.left<b.width*.6)left=Math.max(left,q.right-b.left+40); // docked as a side sheet
+  else bottom=Math.max(bottom,b.bottom-q.top+28)}
  const k=$('#keys');if(vis(k))right=Math.max(right,b.right-r(k).left+16);
  const fit=(a,c,size)=>{const s=a+c,max=size*.6;return s>max?[a*max/s,c*max/s]:[a,c]};
  [top,bottom]=fit(top,bottom,b.height);[left,right]=fit(left,right,b.width);
  return{top:Math.round(top),bottom:Math.round(bottom),left:Math.round(left),right:Math.round(right)}}
 function fitRoute(){if(!ready||!dest)return;const pts=routePts().map(p=>Array.isArray(p)?p:[p.lon,p.lat]);
  let b=new maplibregl.LngLatBounds(pts[0],pts[0]);for(const p of pts)b.extend(p);
- map.stop();map.fitBounds(b,{padding:routePad(),maxZoom:16,bearing:map.getBearing(),pitch:map.getPitch(),duration:RM()?0:1400,essential:true})}
+ map.stop();map.setPadding({top:0,bottom:0,left:0,right:0});map.fitBounds(b,{padding:routePad(),maxZoom:16,bearing:map.getBearing(),pitch:map.getPitch(),duration:RM()?0:1400,essential:true})}
 function fitVisible(){const v=vis();if(!v.length)return;const pts=[ll(HOME)];for(const m of v){pts.push(ll(m));if(m.flight)pts.push(ll(AP[m.flight[1]]))}fitPts(pts)}
 function toggleIdx(){$('#app').classList.toggle('closed');setTimeout(()=>{map?.resize();place()},320)}
 function toggleView(){if(!ready)return;pitched=!pitched;map.easeTo({pitch:pitched?55:0,bearing:pitched?-17:0,duration:RM()?0:800});$('#kView span').textContent=pitched?'2D view':'3D view'}
 $('#kRe').onclick=()=>ready&&map.flyTo({center:ll(HOME),zoom:Math.max(map.getZoom(),13.5),...(RM()?{duration:0}:{})});
-$('#kMk').onclick=addMarker;$('#kX').onclick=close;$('#kWay').onclick=()=>{if(!sel&&dest){dest=null;routeBar();render();syncKeys();toast('Destination removed')}else toggleDest()};$('#kIdx').onclick=toggleIdx;$('#kView').onclick=toggleView;
+$('#kMk').onclick=addMarker;$('#kNet').onclick=()=>{netAuto=false;setNet(!netOn)};$('#kX').onclick=close;$('#kWay').onclick=()=>{if(!sel&&dest){dest=null;routeBar();render();syncKeys();toast('Destination removed')}else toggleDest()};$('#kIdx').onclick=toggleIdx;$('#kView').onclick=toggleView;
 addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')){if(e.key==='Escape')e.target.blur();return}
  const k=e.key;
  if(k==='/'){e.preventDefault();if($('#app').classList.contains('closed'))toggleIdx();$('#q').focus()}
- else if(k==='Escape')close();else if(/^[1-5]$/.test(k)&&dest&&!dest.flight){const m=modesFor()[+k-1];if(m)setMode(m)}else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
+ else if(k==='Escape')close();else if(k==='t'||k==='T'){netAuto=false;setNet(!netOn)}else if(/^[1-5]$/.test(k)&&dest&&!dest.flight){const m=modesFor()[+k-1];if(m)setMode(m)}else if(k==='r'||k==='R')$('#kRe').click();else if(k==='m'||k==='M')addMarker();else if(k==='i'||k==='I')toggleIdx();else if(k==='v'||k==='V')toggleView();
  else if(k==='q'||k==='Q')setTab(TABS[(TABS.indexOf(tab)+2)%3]);else if(k==='e'||k==='E')setTab(TABS[(TABS.indexOf(tab)+1)%3]);
  else if(k==='ArrowDown'){e.preventDefault();step(1)}else if(k==='ArrowUp'){e.preventDefault();step(-1)}
  else if(k==='Enter'&&(sel||dest)&&!e.target.closest('button'))$('#kWay').click()});
@@ -369,7 +376,7 @@ async function addIcons(){
 }
 function boot(){
  try{
-  map=new maplibregl.Map({container:'gl',style:missionStyle(),center:ll(HOME),zoom:2,attributionControl:{compact:true,customAttribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},maxPitch:70});
+  map=new maplibregl.Map({container:'gl',style:missionStyle(),center:ll(HOME),zoom:2,attributionControl:{compact:true,customAttribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Transit: MTA, PATH, NJ Transit GTFS · Routing: HERE, OSRM'},maxPitch:70});
  }catch(e){$('#load').textContent='This map needs WebGL, which this browser has turned off.';return}
  map.on('error',e=>console.warn(e&&e.error));
  map.on('load',async()=>{
@@ -392,6 +399,7 @@ function boot(){
   map.addSource('dest',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   map.addLayer({id:'dest-case',type:'line',source:'dest',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#1e2230','line-opacity':.35,'line-width':9}});
   map.addLayer({id:'dest',type:'line',source:'dest',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ff4f9a','line-width':5}});
+  addTransitLayers();if(netOn){netOn=false;setNet(true)}
   for(const k of Object.keys(PT)){
    map.on('click','poi-'+k,e=>{const f=e.features&&e.features[0];if(f)showPlace(f)});
    map.on('mouseenter','poi-'+k,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','poi-'+k,()=>map.getCanvas().style.cursor='');
@@ -408,6 +416,89 @@ function boot(){
   setTimeout(()=>{if(ALL.some(m=>m.id===hid))openId(hid);else{fitVisible();if(first)setTimeout(()=>select(first,true),1800)}},400);
  });
 }
+// Transit network (subway, PATH, LIRR, Metro-North, NJ Transit from open GTFS data) and the trip panel:
+// transit itineraries with every stop and transfer, and turn-by-turn steps for drive, bike and walk.
+let NET=null,netReq=null,netOn=false,altSel=0,stepsOpen=store.get('mm-steps',false);
+const AGENCY_IC={'Subway':'subway','PATH':'subway','LIRR':'train','Metro-North':'train','NJ Transit':'train'};
+function loadNet(){return netReq||(netReq=fetch('transit.json?'+((document.querySelector('script[src*="app.js"]')||{}).src||'').split('?')[1]).then(r=>r.json()).then(d=>{NET=d;return d}))}
+function netGeo(){const R=NET.routes,A=NET.agencies;
+ const lines={type:'FeatureCollection',features:NET.lines.map(([r,c])=>({type:'Feature',properties:{c:R[r][3],a:R[r][0],sub:R[r][0]===0?1:0},geometry:{type:'LineString',coordinates:c}}))};
+ const st={type:'FeatureCollection',features:NET.stations.map(([n,x,y,a,rs],i)=>({type:'Feature',id:i,properties:{n,a,ag:A[a],sub:a===0?1:0,rs:rs.join(',')},geometry:{type:'Point',coordinates:[x,y]}}))};
+ return {lines,st}}
+function addTransitLayers(){
+ const empty={type:'FeatureCollection',features:[]},before='dest-case';
+ map.addSource('net',{type:'geojson',data:empty});map.addSource('net-st',{type:'geojson',data:empty});map.addSource('trip',{type:'geojson',data:empty});map.addSource('trip-st',{type:'geojson',data:empty});
+ const vis={visibility:'none'};
+ map.addLayer({id:'net-case',type:'line',source:'net',layout:{...vis,'line-join':'round','line-cap':'round'},paint:{'line-color':'#ffffff','line-opacity':.85,'line-width':['interpolate',['linear'],['zoom'],8,1.5,12,3.5,15,7]}},before);
+ map.addLayer({id:'net-line',type:'line',source:'net',layout:{...vis,'line-join':'round','line-cap':'round'},paint:{'line-color':['get','c'],'line-opacity':['case',['==',['get','sub'],1],.95,.8],'line-width':['interpolate',['linear'],['zoom'],8,['case',['==',['get','sub'],1],.8,1.2],12,2,15,4.5]}},before);
+ map.addLayer({id:'net-st',type:'circle',source:'net-st',layout:vis,filter:['any',['==',['get','sub'],0],['>=',['zoom'],11]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],8,1.8,12,3,15,5.5],'circle-color':'#ffffff','circle-stroke-color':'#1e2230','circle-stroke-width':['interpolate',['linear'],['zoom'],8,.8,14,1.6]}},before);
+ map.addLayer({id:'net-st-label',type:'symbol',source:'net-st',minzoom:13,layout:{...vis,'text-field':['get','n'],'text-font':['Noto Sans Bold'],'text-size':11,'text-offset':[0,1],'text-anchor':'top','text-optional':true},paint:{'text-color':'#1e2230','text-halo-color':'#ffffff','text-halo-width':1.6}});
+ // the chosen itinerary: other options faint, walking dotted, rides in line colours
+ map.addLayer({id:'trip-alt',type:'line',source:'trip',filter:['==',['get','k'],'alt'],layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#7d8aa8','line-opacity':.55,'line-width':5}},before);
+ map.addLayer({id:'trip-case',type:'line',source:'trip',filter:['==',['get','k'],'r'],layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#ffffff','line-width':10}});
+ map.addLayer({id:'trip-walk',type:'line',source:'trip',filter:['==',['get','k'],'w'],layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#4a5166','line-width':4.5,'line-dasharray':[.1,1.8]}});
+ map.addLayer({id:'trip-ride',type:'line',source:'trip',filter:['==',['get','k'],'r'],layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':['get','c'],'line-width':6}});
+ map.addLayer({id:'trip-st',type:'circle',source:'trip-st',paint:{'circle-radius':6,'circle-color':'#ffffff','circle-stroke-color':['get','c'],'circle-stroke-width':3}});
+ map.addLayer({id:'trip-st-label',type:'symbol',source:'trip-st',layout:{'text-field':['get','n'],'text-font':['Noto Sans Bold'],'text-size':12,'text-offset':[0,-1.3],'text-anchor':'bottom','text-optional':true},paint:{'text-color':'#1e2230','text-halo-color':'#ffffff','text-halo-width':2}});
+ map.on('click','net-st',e=>{const f=e.features&&e.features[0];if(f)stationPop(f)});
+ map.on('click','trip-alt',e=>{const i=+e.features?.[0]?.properties.i;if(!isNaN(i))pickAlt(i)});
+ for(const l of ['net-st','trip-alt']){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
+}
+async function setNet(on){netOn=on;if(!ready)return;
+ if(on&&!NET){try{await loadNet();const g=netGeo();map.getSource('net').setData(g.lines);map.getSource('net-st').setData(g.st)}catch(e){toast('Could not load the transit map');netOn=false;return}}
+ for(const l of ['net-case','net-line','net-st','net-st-label'])map.setLayoutProperty(l,'visibility',netOn?'visible':'none');
+ $('#kNet span').textContent=netOn?'Hide transit':'Transit map';syncNet()}
+function syncNet(){const b=$('#kNet');if(b)b.classList.toggle('on',netOn)}
+// station popup: name, operator and every line that stops there
+let pop=null;
+function badge(name,color,text,round){const c=color&&color[0]!=='#'?'#'+color:color||'#2f7dea',t=text&&text[0]!=='#'?'#'+text:text||'#fff';
+ return `<span class="bdg ${round?'rd':''}" style="background:${c};color:${t}">${esc(name)}</span>`}
+function routeBadge(i){const r=NET.routes[i],sub=r[0]===0;return badge(sub?r[1]:(r[2]||r[1]).replace(/ Line$| Branch$/,''),r[3],['#F6BC26','#FFD411','#A4C9AA','#C1AA72'].includes(r[3])?'#1e2230':'#fff',sub)}
+function stationPop(f){const p=f.properties,rs=String(p.rs||'').split(',').filter(Boolean).map(Number);
+ const seen=new Set(),bad=rs.filter(i=>{const k=NET.routes[i][1]+NET.routes[i][2];if(seen.has(k))return false;seen.add(k);return true}).map(routeBadge).join('');
+ pop&&pop.remove();pop=new maplibregl.Popup({closeButton:true,className:'stpop',maxWidth:'300px',offset:10}).setLngLat(f.geometry.coordinates)
+  .setHTML(`<small>${esc(p.ag)}${p.ag==='Subway'?'':' station'}</small><b>${esc(p.n)}</b><div class="bdgs">${bad}</div>`).addTo(map)}
+// ----- trip panel -----
+const tf=d=>d?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+const mi2=m=>m<.1?`${Math.round(m*5280/10)*10} ft`:fmtMi(m);
+const WALK_IC='<svg viewBox="0 0 24 24" class="wk" aria-label="walk"><path d="'+MODES.walk.svg.match(/d="([^"]+)"/)[1]+'"/><circle cx="13" cy="4" r="2"/></svg>';
+function legBadge(l){const sub=l.mode==='subway'&&l.name.length<=3;return badge(l.name,l.color,l.text,sub)}
+function chain(a){return a.legs.map(l=>l.kind==='walk'?(l.min>=1?WALK_IC:''):legBadge(l)).filter(Boolean).join('<i class="ch">›</i>')}
+function transitPanel(r){if(!r||!r.alts)return r&&r.est?'<p class="tp-note">Live trip options could not be loaded, so this is an estimate. Tap Live to see it in Google Maps.</p>':'';
+ const rows=r.alts.map((a,i)=>`<button class="alt ${i===altSel?'on':''}" data-i="${i}"><span class="t1"><b>${tf(a.start)} – ${tf(a.end)}</b><span>${fmtMin(a.min)}</span></span><span class="chain">${chain(a)}</span><span class="t2">${a.leave?`Leaves ${tf(a.leave)}`:''}${a.legs.find(l=>l.kind==='ride')?` from ${esc(a.legs.find(l=>l.kind==='ride').from)}`:''} · ${WALK_IC}${Math.round(a.walk)} min · ${a.stops} stop${a.stops===1?'':'s'}${a.transfers?` · ${a.transfers} transfer${a.transfers>1?'s':''}`:''}${a.every?` · every ${a.every} min`:''}${a.legs.some(l=>l.alert)?' · <em class="al">⚠ alert</em>':''}</span></button>`).join('');
+ const a=r.alts[altSel]||r.alts[0];
+ const steps=a.legs.map((l,i)=>l.kind==='walk'?`<li class="sw">${WALK_IC}<span>Walk ${fmtMin(l.min)} (${mi2(l.mi)}) to ${esc(i===a.legs.length-1?(dest.poi?dest.n:dest.title):(l.to||(a.legs[i+1]&&a.legs[i+1].from)||'the station'))}</span></li>`
+  :`<li class="sr" style="--lc:${l.color[0]==='#'?l.color:'#'+l.color}"><div class="sh">${legBadge(l)}<span><b>${esc(l.long||l.name)}</b>${l.head?` toward ${esc(l.head)}`:''}<small>${esc(l.agency)}</small></span></div>
+   <div class="sp"><time>${tf(l.dep)}</time><b>${esc(l.from)}</b></div>
+   ${l.stops.length?`<details><summary>Ride ${l.n} stop${l.n>1?'s':''} · ${fmtMin(l.min)}</summary><ol>${l.stops.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>`:`<p class="rs">Ride 1 stop · ${fmtMin(l.min)}</p>`}
+   <div class="sp"><time>${tf(l.arr)}</time><b>${esc(l.to)}</b>${a.legs.slice(i+1).some(x=>x.kind==='ride')?'<em>Transfer</em>':''}</div></li>`).join('');
+ return `<div class="alts">${rows}</div><div class="tp-h">Trip details</div><ol class="tsteps">${steps}<li class="se"><span class="flag">🏁</span><span>Arrive ${tf(a.end)} at ${esc(dest.poi?dest.n:dest.title)}</span></li></ol>`}
+const TURN={left:'M14 6l-6 6 6 6M8 12h9v8',right:'M10 6l6 6-6 6M16 12H7v8',straight:'M12 20V5M6 11l6-6 6 6',arrive:'M6 21V4h11l-2 4 2 4H6',uturn:'M8 20V9a4 4 0 0 1 8 0v4M12 10l4 4 4-4',round:'M12 20v-5M12 15a4 4 0 1 0-4-4M8 6v5h5'};
+function turnIc(s){const t=(s.a||'').toLowerCase(),d=(s.dir||'').toLowerCase(),txt=(s.t||'').toLowerCase();
+ const k=t.includes('arrive')?'arrive':t.includes('round')?'round':t.includes('uturn')||txt.includes('u-turn')?'uturn':d.includes('left')||/\bleft\b/.test(txt)?'left':d.includes('right')||/\bright\b/.test(txt)?'right':'straight';
+ return `<svg viewBox="0 0 24 24" class="ti"><path d="${TURN[k]}"/></svg>`}
+function stepsPanel(r){if(!r||!r.steps||!r.steps.length)return r&&r.est?'<p class="tp-note">Turn-by-turn steps appear when the live route loads.</p>':'';
+ return `<button class="tp-tog" aria-expanded="${stepsOpen}">Turn-by-turn · ${r.steps.length} steps<span>${stepsOpen?'▴':'▾'}</span></button>${stepsOpen?`<ol class="tturn">${r.steps.map((s,i)=>`<li><button data-s="${i}">${turnIc(s)}<span>${esc(s.t)}</span><small>${s.mi>.005?mi2(s.mi):''}</small></button></li>`).join('')}</ol>`:''}`}
+function tripPanel(){if(!dest||dest.flight)return '';const r=routes[mode];
+ const h=mode==='subway'?transitPanel(r):stepsPanel(r);return h?`<div class="trip">${h}</div>`:''}
+function bindTrip(el){el.querySelectorAll('.alt').forEach(b=>b.onclick=()=>pickAlt(+b.dataset.i));
+ const t=el.querySelector('.tp-tog');if(t)t.onclick=()=>{stepsOpen=!stepsOpen;store.set('mm-steps',stepsOpen);routeBar();fitRoute()};
+ el.querySelectorAll('.tturn button').forEach(b=>b.onclick=()=>{const s=routes[mode].steps[+b.dataset.s];if(s&&s.at)map.flyTo({center:s.at,zoom:Math.max(map.getZoom(),16.5),padding:routePad(),essential:true,...(RM()?{duration:0}:{})})})}
+function pickAlt(i){const r=routes.subway;if(!r||!r.alts||!r.alts[i])return;altSel=i;routes.subway={...r.alts[i],alts:r.alts};routeBar();drawRoute();fitRoute()}
+function drawTrip(){if(!ready||!map.getSource('trip'))return;const r=dest&&!dest.flight&&mode==='subway'&&routes.subway,F=[],S=[];
+ if(r&&r.alts){r.alts.forEach((a,i)=>{if(i!==altSel&&a.line.length>1)F.push({type:'Feature',properties:{k:'alt',i},geometry:{type:'LineString',coordinates:a.line}})});
+  const a=r.alts[altSel]||r.alts[0];
+  for(const l of a.legs){if(l.line.length<2)continue;const c=l.kind==='ride'?(l.color[0]==='#'?l.color:'#'+l.color):'#4a5166';
+   F.push({type:'Feature',properties:{k:l.kind==='ride'?'r':'w',c},geometry:{type:'LineString',coordinates:l.line}});
+   if(l.kind==='ride'){S.push({type:'Feature',properties:{c,n:l.from},geometry:{type:'Point',coordinates:l.line[0]}});S.push({type:'Feature',properties:{c,n:l.to},geometry:{type:'Point',coordinates:l.line[l.line.length-1]}})}}}
+ map.getSource('trip').setData({type:'FeatureCollection',features:F});map.getSource('trip-st').setData({type:'FeatureCollection',features:S});
+ return !!(r&&r.alts)}
+// OSRM (free fallback) steps in plain words
+function osrmSteps(rt){const out=[];for(const leg of rt.legs||[])for(const s of leg.steps||[]){const m=s.maneuver||{},n=s.name?` onto ${s.name}`:'',mod=m.modifier||'';
+ let t=m.type==='depart'?`Head ${mod||'out'}${s.name?' on '+s.name:''}`:m.type==='arrive'?'Arrive at your destination':m.type==='roundabout'||m.type==='rotary'?`At the roundabout, take exit ${m.exit||1}${n}`:m.type==='turn'||m.type==='end of road'||m.type==='fork'||m.type==='on ramp'||m.type==='off ramp'?`${mod.includes('left')?'Turn left':mod.includes('right')?'Turn right':'Continue'}${n}`:`Continue${n}`;
+ if(mod.startsWith('slight')&&m.type!=='depart')t=t.replace('Turn','Bear');
+ out.push({t,a:m.type,dir:mod,mi:s.distance/1609.34,min:s.duration/60,at:m.location||null})}return out}
+
 setRange(mon,addD(mon,7),'week');syncKeys();
 if(window.maplibregl)boot();else{$('#load').textContent='The map library did not load. Check your connection and reload.'}
 }

@@ -13,18 +13,30 @@ const key=()=>(window.GP_CONFIG&&GP_CONFIG.hereKey)||'';
 async function get(u){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),9000);
  try{const r=await fetch(u,{signal:ctl.signal});if(!r.ok)throw Error('HERE '+r.status);return await r.json()}finally{clearTimeout(t)}}
 const TM={drive:'car',bike:'bicycle',walk:'pedestrian'};
-// car / bicycle / pedestrian, departing now (so driving includes live traffic)
-async function route(mode,o,d){const u=`https://router.hereapi.com/v8/routes?transportMode=${TM[mode]}&origin=${o.lat},${o.lon}&destination=${d.lat},${d.lon}&departureTime=now&return=polyline,summary&apiKey=${encodeURIComponent(key())}`;
+// car / bicycle / pedestrian, departing now (so driving includes live traffic), with turn-by-turn steps
+async function route(mode,o,d){const u=`https://router.hereapi.com/v8/routes?transportMode=${TM[mode]}&origin=${o.lat},${o.lon}&destination=${d.lat},${d.lon}&departureTime=now&lang=en-US&return=polyline,summary,actions,instructions&apiKey=${encodeURIComponent(key())}`;
  const j=await get(u),rt=j.routes&&j.routes[0];if(!rt)throw Error('no route');
- let line=[],sec=0,base=0,len=0;for(const s of rt.sections){line=line.concat(decode(s.polyline));sec+=s.summary.duration;base+=s.summary.baseDuration??s.summary.duration;len+=s.summary.length}
- return {line,min:sec/60,mi:len/1609.34,delay:Math.max(0,(sec-base)/60),live:1}}
-// public transit: real lines and the next departure
-async function transit(o,d){const u=`https://transit.router.hereapi.com/v8/routes?origin=${o.lat},${o.lon}&destination=${d.lat},${d.lon}&return=polyline,travelSummary&apiKey=${encodeURIComponent(key())}`;
- const j=await get(u),rt=j.routes&&j.routes[0];if(!rt)throw Error('no transit');
- let line=[],len=0,lines=[],leave=null;
- for(const s of rt.sections){if(s.polyline)line=line.concat(decode(s.polyline));len+=(s.travelSummary&&s.travelSummary.length)||0;
-  if(s.type==='transit'&&s.transport){lines.push({n:s.transport.shortName||s.transport.name||s.transport.mode,c:s.transport.color||'#2f7dea',m:s.transport.mode});if(!leave)leave=s.departure.time}}
- const t0=new Date(rt.sections[0].departure.time),t1=new Date(rt.sections[rt.sections.length-1].arrival.time);
- return {line,min:(t1-t0)/60000,mi:len/1609.34,lines,leave:leave&&new Date(leave),start:t0,live:1}}
+ let line=[],sec=0,base=0,len=0,steps=[];
+ for(const s of rt.sections){const pl=decode(s.polyline);line=line.concat(pl);sec+=s.summary.duration;base+=s.summary.baseDuration??s.summary.duration;len+=s.summary.length;
+  for(const a of s.actions||[])steps.push({t:a.instruction||a.action,a:a.action,dir:a.direction||a.severity||'',mi:(a.length||0)/1609.34,min:(a.duration||0)/60,at:pl[a.offset]||null})}
+ return {line,min:sec/60,mi:len/1609.34,delay:Math.max(0,(sec-base)/60),steps,live:1}}
+// public transit: several itineraries with every leg, stop list, transfers and times
+async function transit(o,d){const u=`https://transit.router.hereapi.com/v8/routes?origin=${o.lat},${o.lon}&destination=${d.lat},${d.lon}&alternatives=5&lang=en-US&return=polyline,travelSummary,intermediate&apiKey=${encodeURIComponent(key())}`;
+ const j=await get(u);if(!j.routes||!j.routes.length)throw Error('no transit');
+ const alts=j.routes.map(rt=>{let line=[],len=0;const legs=[];
+  for(const s of rt.sections){const pl=s.polyline?decode(s.polyline):[];line=line.concat(pl);const ts=s.travelSummary||{};len+=ts.length||0;
+   const dep=new Date(s.departure.time),arr=new Date(s.arrival.time),min=(ts.duration!=null?ts.duration/60:(arr-dep)/60000);
+   const pn=p=>p&&p.place&&(p.place.name||(p.place.type==='place'?'':''))||'';
+   if(s.type==='pedestrian')legs.push({kind:'walk',min,mi:(ts.length||0)/1609.34,from:pn(s.departure),to:pn(s.arrival),line:pl,dep,arr});
+   else if(s.type==='transit'){const t=s.transport||{};const stops=(s.intermediateStops||[]).map(x=>pn(x.departure)).filter(Boolean);
+    legs.push({kind:'ride',mode:t.mode||'transit',name:t.shortName||t.name||t.category||'Transit',long:t.longName||'',color:t.color||'#2f7dea',text:t.textColor||'#fff',head:t.headsign||'',agency:(s.agency&&s.agency.name)||'',
+     from:pn(s.departure),to:pn(s.arrival),dep,arr,min:(arr-dep)/60000,stops,n:stops.length+1,line:pl,alert:!!(s.notices&&s.notices.length)})}}
+  const t0=new Date(rt.sections[0].departure.time),t1=new Date(rt.sections[rt.sections.length-1].arrival.time),rides=legs.filter(l=>l.kind==='ride');
+  return {line,min:(t1-t0)/60000,mi:len/1609.34,legs,start:t0,end:t1,lines:rides.map(l=>({n:l.name,c:l.color,m:l.mode})),leave:rides[0]&&rides[0].dep,
+   walk:legs.filter(l=>l.kind==='walk').reduce((a,l)=>a+l.min,0),stops:rides.reduce((a,l)=>a+l.n,0),transfers:Math.max(0,rides.length-1),live:1}});
+ // how often the same combination of lines leaves, from the alternatives
+ for(const a of alts){const sig=a.lines.map(l=>l.n).join('>'),same=alts.filter(b=>b.lines.map(l=>l.n).join('>')===sig&&b.leave).map(b=>+b.leave).sort((x,y)=>x-y);
+  if(same.length>1){const gaps=same.slice(1).map((t,i)=>(t-same[i])/60000).filter(g=>g>0);if(gaps.length)a.every=Math.round(gaps.reduce((x,y)=>x+y,0)/gaps.length)}}
+ const best=alts.slice().sort((a,b)=>a.end-b.end)[0];return {...best,alts}}
 window.LIVE={on:()=>!!key(),route,transit,decode};
 })();
