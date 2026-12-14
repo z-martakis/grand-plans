@@ -255,6 +255,110 @@ window.ICONS = (() => {
    <path d="M42 26h4a3 3 0 0 1 3 3v12a4 4 0 0 1-8 0v-3" fill="none" stroke="#2a2f40" stroke-width="2.6"/><rect x="13" y="50" width="32" height="4" rx="1" fill="#6b7590"/>`],
   tent: u => [ 'mint', `<defs>${lin(u+'a','#ffb24a','#e0602a')}</defs>
    <path d="M32 12L8 50h48z" fill="url(#${u}a)"/><path d="M32 22l-9 28h18z" fill="#5c2e14"/><path d="M32 12v38" stroke="#fff" stroke-width="1.2" opacity=".5"/><path d="M6 50h52" stroke="#3c9a3f" stroke-width="3" stroke-linecap="round"/>`],
+  steak: u => [ 'rose', `<defs>${lin(u+'a','#c9563a','#7a2414')}</defs>
+   <ellipse cx="32" cy="40" rx="24" ry="9" fill="#e6ebf5"/><ellipse cx="32" cy="39" rx="20" ry="6.5" fill="#fff"/>
+   <path d="M18 34c0-8 8-14 18-13 8 1 12 6 10 12-1 4-6 6-14 7-9 1-14-1-14-6z" fill="url(#${u}a)"/><path d="M24 30l14-4M23 35l18-5" stroke="#4a1208" stroke-width="2" opacity=".55"/><path d="M38 24c3 0 6 2 6 5" stroke="#fff" stroke-width="2" fill="none" opacity=".5"/>
+   <path d="M50 14l-8 16" stroke="#8f9ab3" stroke-width="2.5" stroke-linecap="round"/>`],
+  chicken: u => [ 'peach', `<defs>${lin(u+'a','#ffb25a','#c9601a')}</defs>
+   <path d="M38 14c8 0 13 7 11 15-2 7-9 10-15 9l-10 10c2 3-1 6-4 4-2 2-5 0-4-3-3-1-2-5 1-5l10-10c-2-6 0-14 5-17 2-2 4-3 6-3z" fill="url(#${u}a)"/>
+   <g fill="#a84a10" opacity=".55"><circle cx="38" cy="22" r="1.5"/><circle cx="44" cy="26" r="1.3"/><circle cx="36" cy="30" r="1.5"/><circle cx="42" cy="33" r="1.2"/></g><path d="M18 46l-4 4" stroke="#fff4dc" stroke-width="4" stroke-linecap="round"/>`],
+  hotdog: u => [ 'sun', `<defs>${lin(u+'a','#ffd08a','#e0963a')}${lin(u+'b','#e86a4a','#a8321a')}</defs>
+   <rect x="8" y="30" width="48" height="16" rx="8" fill="url(#${u}a)"/><rect x="6" y="26" width="52" height="10" rx="5" fill="url(#${u}b)"/>
+   <path d="M12 31c4-3 6 3 10 0s6 3 10 0 6 3 10 0 6 3 10 0" stroke="#ffd21a" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="10" y="36" width="44" height="6" rx="3" fill="#f2b86a"/>`],
+  curry: u => [ 'sun', `<defs>${lin(u+'a','#ffb03a','#d9701a')}</defs>
+   <ellipse cx="32" cy="38" rx="24" ry="10" fill="#e6ebf5"/><path d="M10 36c0 8 10 13 22 13s22-5 22-13z" fill="#cfd6e4"/>
+   <ellipse cx="32" cy="35" rx="20" ry="7" fill="url(#${u}a)"/><path d="M14 34c4-3 7 2 10-1M38 32c3-2 6 1 9 0" stroke="#fff4dc" stroke-width="2" fill="none" opacity=".6"/><circle cx="26" cy="33" r="1.4" fill="#3fc48a"/><circle cx="40" cy="36" r="1.4" fill="#3fc48a"/>
+   <path d="M24 22c-2-3 2-5 0-8M32 20c-2-3 2-5 0-8M40 22c-2-3 2-5 0-8" stroke="#b7c0d6" stroke-width="2" fill="none" stroke-linecap="round"/>`],
+  dumpling: u => [ 'teal', `<defs>${lin(u+'a','#ffffff','#e6dcc8')}</defs>
+   <ellipse cx="32" cy="46" rx="24" ry="6" fill="#c98a4a"/><path d="M8 44h48" stroke="#8a5420" stroke-width="2"/>
+   <path d="M12 40c0-10 9-17 20-17s20 7 20 17c-6 3-34 3-40 0z" fill="url(#${u}a)" stroke="#d6cbb4"/><path d="M20 30c2 3 2 6 1 9M27 26c1 4 1 8 0 12M34 25v13M41 27c-1 4-1 8 0 11" stroke="#d6cbb4" stroke-width="1.6" fill="none"/>`],
+  teapot: u => [ 'mint', `<defs>${lin(u+'a','#6fe0a8','#1fa86b')}</defs>
+   <path d="M16 30c0-8 7-12 16-12s16 4 16 12v10c0 6-6 10-16 10s-16-4-16-10z" fill="url(#${u}a)"/><path d="M48 30c5-2 9 1 9 5s-4 6-9 6" fill="none" stroke="#1a7a52" stroke-width="3"/>
+   <path d="M16 32l-8-6c-2 0-2 3 0 4l8 8" fill="url(#${u}a)"/><ellipse cx="32" cy="18" rx="9" ry="3" fill="#1a7a52"/><circle cx="32" cy="14" r="2.5" fill="#1a7a52"/><path d="M22 28c2-3 6-4 9-4" stroke="#fff" stroke-width="2" fill="none" opacity=".5"/>`],
+  juice: u => [ 'sun', `<defs>${lin(u+'a','#ffb03a','#f06a1a')}</defs>
+   <path d="M38 6l-4 14" stroke="#3fc48a" stroke-width="3" stroke-linecap="round"/><path d="M19 20h26l-3 32a3 3 0 0 1-3 3H25a3 3 0 0 1-3-3z" fill="#fff" opacity=".9" stroke="#e6ebf5"/>
+   <path d="M20.5 28h23l-2 23a2 2 0 0 1-2 2H24.5a2 2 0 0 1-2-2z" fill="url(#${u}a)"/><circle cx="44" cy="20" r="7" fill="#ffd25a"/><circle cx="44" cy="20" r="5" fill="#fff1a8"/><path d="M44 15v10M39 20h10M40.5 16.5l7 7M47.5 16.5l-7 7" stroke="#ffd25a" stroke-width="1"/>`],
+  salad: u => [ 'mint', `<defs>${lin(u+'a','#ffffff','#e6ebf5')}</defs>
+   <path d="M30 26c-4-6-12-6-14 0M36 24c2-7 12-8 14-2M24 24c0-6 8-10 12-4" fill="#6cc04a"/><circle cx="22" cy="26" r="5" fill="#3fc48a"/><circle cx="40" cy="25" r="5" fill="#8fd14f"/><circle cx="31" cy="24" r="4" fill="#e0303a"/><circle cx="46" cy="28" r="3" fill="#ffd25a"/>
+   <path d="M8 28h48c0 13-11 22-24 22S8 41 8 28z" fill="url(#${u}a)" stroke="#c9d0dd"/><path d="M14 34h36" stroke="#3fc48a" stroke-width="2" opacity=".5"/>`],
+  fish: u => [ 'sky', `<defs>${lin(u+'a','#7fd3ff','#2a6fd1')}</defs>
+   <path d="M8 32c8-12 24-14 36-6l10-8v28l-10-8c-12 8-28 6-36-6z" fill="url(#${u}a)"/><circle cx="18" cy="30" r="2.5" fill="#fff"/><circle cx="18" cy="30" r="1.2" fill="#1e2230"/>
+   <path d="M26 24c3 4 3 12 0 16M32 23c3 5 3 13 0 18" stroke="#fff" stroke-width="1.6" fill="none" opacity=".5"/><ellipse cx="34" cy="48" rx="14" ry="3" fill="#ffd25a" opacity=".9"/>`],
+  pancakes: u => [ 'sand', `<defs>${lin(u+'a','#f7c27a','#c98a3a')}</defs>
+   <ellipse cx="32" cy="48" rx="24" ry="5" fill="#e6ebf5"/>
+   <g fill="url(#${u}a)"><ellipse cx="32" cy="44" rx="18" ry="5"/><ellipse cx="32" cy="38" rx="18" ry="5"/><ellipse cx="32" cy="32" rx="18" ry="5"/></g><g fill="#b86a24"><rect x="14" y="43" width="36" height="1.4"/><rect x="14" y="37" width="36" height="1.4"/></g>
+   <path d="M18 30c4 4 8 0 12 6 2 3 6-2 8 0 3 2 6-2 8-6-8-4-20-4-28 0z" fill="#a8501a" opacity=".85"/><rect x="28" y="22" width="9" height="6" rx="1.5" fill="#fff1a8"/>`],
+  cake: u => [ 'pink', `<defs>${lin(u+'a','#ffd6e7','#f27aaa')}</defs>
+   <rect x="14" y="30" width="36" height="20" rx="3" fill="url(#${u}a)"/><path d="M14 34c4 4 6-2 9 2s6-2 9 2 6-2 9 2 6-2 9 2v-6H14z" fill="#fff"/><rect x="14" y="40" width="36" height="3" fill="#c94a7a" opacity=".5"/>
+   <rect x="30" y="18" width="4" height="12" rx="1" fill="#7fd3cf"/><path d="M32 10c3 3 3 6 0 7-3-1-3-4 0-7z" fill="#ffb03a"/><rect x="10" y="49" width="44" height="4" rx="2" fill="#e6ebf5"/>`],
+  chocolate: u => [ 'sand', `<defs>${lin(u+'a','#8a5a3a','#4a2812')}</defs>
+   <rect x="16" y="12" width="26" height="40" rx="3" fill="url(#${u}a)" transform="rotate(12 29 32)"/><g transform="rotate(12 29 32)" stroke="#3a1c08" stroke-width="1.4"><path d="M16 22h26M16 32h26M16 42h26M29 12v40"/></g>
+   <path d="M30 30l18-8 6 26-18 8z" fill="#e6c15a"/><path d="M30 30l18-8 1 6-18 8z" fill="#d6a83a"/>`],
+  cheese: u => [ 'sun', `<defs>${lin(u+'a','#ffe08a','#f0b02a')}</defs>
+   <path d="M8 40l34-20 14 8v14H8z" fill="url(#${u}a)"/><path d="M8 40l34-20 14 8L22 46z" fill="#fff1a8"/><path d="M8 40h14v6H8z" fill="#e8a317"/><path d="M22 46l34-18v14H22z" fill="#f5c84a"/>
+   <g fill="#d99a1a"><circle cx="32" cy="40" r="2.5"/><circle cx="44" cy="36" r="2"/><circle cx="50" cy="40" r="1.5"/></g>`],
+  meat: u => [ 'rose', `<defs>${lin(u+'a','#e86a5a','#a8321a')}</defs>
+   <path d="M24 14c10-4 22 4 22 16 0 8-6 14-14 14-4 0-6 2-8 6l-4-3c2-4 1-7-2-9-6-6-4-21 6-24z" fill="url(#${u}a)"/><path d="M28 22c6-2 12 2 12 8" stroke="#ffd6d6" stroke-width="3" fill="none" opacity=".6"/>
+   <path d="M20 47l-6 6" stroke="#fff4dc" stroke-width="5" stroke-linecap="round"/><circle cx="12" cy="52" r="3" fill="#fff4dc"/><circle cx="16" cy="56" r="3" fill="#fff4dc"/>`],
+  fruit: u => [ 'mint', `<defs><radialGradient id="${u}a" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff8a7a"/><stop offset="1" stop-color="#c42a2a"/></radialGradient></defs>
+   <path d="M32 20c-4-8-18-6-18 8 0 12 8 24 14 22 2 0 3-1 4-1s2 1 4 1c6 2 14-10 14-22 0-14-14-16-18-8z" fill="url(#${u}a)"/>
+   <path d="M32 20c0-5 2-9 5-11" stroke="#6b4a2a" stroke-width="2.5" fill="none"/><path d="M34 14c4-4 10-4 12 0-4 3-9 3-12 0z" fill="#3fc48a"/><ellipse cx="24" cy="28" rx="3" ry="5" fill="#fff" opacity=".35"/>`],
+  kebab: u => [ 'peach', `<defs>${lin(u+'a','#c9764a','#7a3a1a')}</defs>
+   <path d="M32 6v52" stroke="#8f9ab3" stroke-width="2.5"/><path d="M22 14c0-3 20-3 20 0l3 30c0 4-26 4-26 0z" fill="url(#${u}a)"/>
+   <path d="M21 22c6 2 16 2 22 0M20 30c7 2 17 2 24 0M20 38c7 2 17 2 24 0" stroke="#4a1e08" stroke-width="1.6" fill="none" opacity=".6"/><path d="M42 18l8 4-2 20-6 2z" fill="#e8a06a"/>`],
+  takeout: u => [ 'rose', `<defs>${lin(u+'a','#ffffff','#e6ebf5')}</defs>
+   <path d="M18 14l6 8M46 14l-6 8" stroke="#b7c0d6" stroke-width="2"/><path d="M12 22h40l-6 30H18z" fill="url(#${u}a)" stroke="#c9d0dd"/><path d="M12 22l8-6h24l8 6" fill="#f0f3f8" stroke="#c9d0dd"/>
+   <circle cx="32" cy="36" r="7" fill="#e0303a"/><path d="M29 33h6M32 33v7M29 37h6" stroke="#fff" stroke-width="1.4"/><path d="M40 8l6 14M44 8l5 13" stroke="#8a5a2b" stroke-width="2" stroke-linecap="round"/>`],
+  church: u => [ 'navy', `<defs>${lin(u+'a','#ffffff','#d6dce8')}</defs>
+   <path d="M32 6v8M28 10h8" stroke="#e8a317" stroke-width="2.5"/><path d="M32 14l8 10v28H24V24z" fill="url(#${u}a)" stroke="#b7c0d6"/><path d="M14 32l10-6v26H14z" fill="#e6ebf5" stroke="#b7c0d6"/><path d="M50 32l-10-6v26h10z" fill="#e6ebf5" stroke="#b7c0d6"/>
+   <path d="M28 52V40a4 4 0 0 1 8 0v12z" fill="#8a5a2b"/><circle cx="32" cy="30" r="3" fill="#4aa8ff"/>`],
+  badge: u => [ 'sky', `<defs>${lin(u+'a','#ffe08a','#d9a441')}</defs>
+   <path d="M32 8l6 6 8-1 1 8 6 5-4 7 4 7-6 5-1 8-8-1-6 6-6-6-8 1-1-8-6-5 4-7-4-7 6-5 1-8 8 1z" fill="url(#${u}a)" stroke="#b8862a"/><circle cx="32" cy="34" r="10" fill="#1f4fa8"/>
+   <path d="M32 27l2 4.5 5 .5-3.7 3.3 1 4.9-4.3-2.5-4.3 2.5 1-4.9L25 32l5-.5z" fill="#ffe08a"/>`],
+  helmet: u => [ 'rose', `<defs>${lin(u+'a','#ff6a5a','#c42a2a')}</defs>
+   <path d="M12 40c0-14 9-24 20-24s20 10 20 24z" fill="url(#${u}a)"/><path d="M6 40h52c0 4-3 6-8 6H14c-5 0-8-2-8-6z" fill="#a81a1a"/><path d="M32 16v24" stroke="#ffd25a" stroke-width="3"/>
+   <path d="M24 24h16v10H24z" fill="#ffd25a"/><path d="M28 27h8M28 30h8" stroke="#a87a00" stroke-width="1.2"/><path d="M18 26c2-4 5-6 8-7" stroke="#fff" stroke-width="2" fill="none" opacity=".5"/>`],
+  stadium: u => [ 'mint', `<defs>${lin(u+'a','#d6dce8','#8f9ab3')}</defs>
+   <ellipse cx="32" cy="36" rx="26" ry="16" fill="url(#${u}a)"/><ellipse cx="32" cy="34" rx="20" ry="11" fill="#3fc48a"/><ellipse cx="32" cy="34" rx="20" ry="11" fill="none" stroke="#fff" stroke-width="1.4"/>
+   <path d="M32 23v22M12 34h40" stroke="#fff" stroke-width="1.2" opacity=".8"/><circle cx="32" cy="34" r="4" fill="none" stroke="#fff" stroke-width="1.2"/><path d="M10 22v-8M54 22v-8" stroke="#6b7590" stroke-width="2"/><rect x="7" y="10" width="6" height="4" fill="#ffd25a"/><rect x="51" y="10" width="6" height="4" fill="#ffd25a"/>`],
+  soccer: u => [ 'mint', `<defs><radialGradient id="${u}a" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d0dd"/></radialGradient></defs>
+   <circle cx="32" cy="32" r="18" fill="url(#${u}a)"/><path d="M32 24l7 5-3 8h-8l-3-8z" fill="#2a2f40"/><path d="M32 24v-9M39 29l9-3M36 37l5 8M28 37l-5 8M25 29l-9-3" stroke="#2a2f40" stroke-width="1.6"/>
+   <path d="M18 22l5 2-1 6-7 1M46 22l-5 2 1 6 7 1M24 47l4-3h8l4 3" fill="#2a2f40" opacity=".85"/>`],
+  tennis: u => [ 'sun', `<defs><radialGradient id="${u}a" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f2ff8a"/><stop offset="1" stop-color="#a8c81a"/></radialGradient></defs>
+   <circle cx="32" cy="32" r="18" fill="url(#${u}a)"/><path d="M16 24c8 2 12 10 8 22M48 40c-8-2-12-10-8-22" stroke="#fff" stroke-width="2.6" fill="none"/><ellipse cx="26" cy="22" rx="4" ry="2.4" fill="#fff" opacity=".45" transform="rotate(-30 26 22)"/>`],
+  baseball: u => [ 'sky', `<defs><radialGradient id="${u}a" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6dce8"/></radialGradient></defs>
+   <path d="M44 50L56 14" stroke="#c98a4a" stroke-width="5" stroke-linecap="round"/><circle cx="28" cy="34" r="16" fill="url(#${u}a)"/>
+   <path d="M16 24c6 4 7 16 0 21M40 24c-6 4-7 16 0 21" stroke="#e0303a" stroke-width="1.6" fill="none" stroke-dasharray="2 2"/>`],
+  slide: u => [ 'sky', `<defs>${lin(u+'a','#ffd25a','#f0a01a')}</defs>
+   <path d="M14 14v38M24 14v38M14 22h10M14 30h10M14 38h10" stroke="#4aa8ff" stroke-width="3" stroke-linecap="round"/><path d="M24 16c12 0 14 10 20 22 3 6 6 10 12 12v4c-10 0-14-6-18-14-5-10-6-18-14-18z" fill="url(#${u}a)"/>`],
+  guitar: u => [ 'peach', `<defs>${lin(u+'a','#ff9a5a','#c9501a')}</defs>
+   <path d="M40 24l12-12 4 4-12 12" stroke="#5c3a1e" stroke-width="4"/><path d="M50 10l6 0 0 6" stroke="#2a2f40" stroke-width="2"/>
+   <path d="M38 26c-6-4-12 0-12 4-6 0-14 4-14 12 0 9 8 14 16 12 6-1 8-6 8-10 4-1 8-6 4-12z" fill="url(#${u}a)"/><circle cx="28" cy="40" r="4" fill="#3a1c08"/><path d="M22 46l22-22" stroke="#fff4dc" stroke-width="1" opacity=".8"/>`],
+  tattoo: u => [ 'navy', `<defs>${lin(u+'a','#4a5470','#1e2230')}</defs>
+   <path d="M20 44l20-20 6 6-20 20z" fill="url(#${u}a)"/><path d="M18 46l-6 6" stroke="#8f9ab3" stroke-width="2.5" stroke-linecap="round"/><rect x="38" y="14" width="10" height="16" rx="3" fill="#6b7590" transform="rotate(45 43 22)"/>
+   <path d="M44 40c4-4 10 0 6 6l-6 6-6-6c-4-6 2-10 6-6z" fill="#f25a95"/>`],
+  watch: u => [ 'navy', `<defs>${lin(u+'a','#ffe08a','#c9963a')}</defs>
+   <rect x="24" y="6" width="16" height="12" rx="2" fill="#4a5470"/><rect x="24" y="46" width="16" height="12" rx="2" fill="#4a5470"/><circle cx="32" cy="32" r="15" fill="url(#${u}a)"/><circle cx="32" cy="32" r="12" fill="#fff"/>
+   <path d="M32 24v8l6 4" stroke="#1e2230" stroke-width="2.2" stroke-linecap="round" fill="none"/><rect x="47" y="30" width="3" height="4" rx="1" fill="#c9963a"/>`],
+  newspaper: u => [ 'navy', `<defs>${lin(u+'a','#ffffff','#e6ebf5')}</defs>
+   <path d="M12 14h34v34a4 4 0 0 0 4 4H16a4 4 0 0 1-4-4z" fill="url(#${u}a)" stroke="#b7c0d6"/><path d="M46 22h6v26a4 4 0 0 1-4 4" fill="#e6ebf5" stroke="#b7c0d6"/>
+   <rect x="16" y="18" width="26" height="5" fill="#2a2f40"/><rect x="16" y="27" width="12" height="10" fill="#9ad6ff"/><path d="M31 28h11M31 32h11M31 36h11M16 41h26M16 45h26" stroke="#9aa5bd" stroke-width="1.6"/>`],
+  key: u => [ 'sun', `<defs>${lin(u+'a','#ffe08a','#d9a441')}</defs>
+   <circle cx="22" cy="26" r="11" fill="url(#${u}a)"/><circle cx="19" cy="23" r="3.5" fill="#fff1c4"/><path d="M29 33l20 20M42 46l5-5M37 41l4-4" stroke="url(#${u}a)" stroke-width="5" stroke-linecap="round"/>
+   <rect x="36" y="10" width="16" height="10" rx="3" fill="#2a2f40"/><circle cx="41" cy="15" r="1.6" fill="#e0303a"/>`],
+  backpack: u => [ 'peach', `<defs>${lin(u+'a','#ff9a5a','#d9601a')}</defs>
+   <path d="M24 14a8 8 0 0 1 16 0" fill="none" stroke="#8a3a10" stroke-width="3"/><rect x="16" y="14" width="32" height="40" rx="9" fill="url(#${u}a)"/>
+   <rect x="20" y="34" width="24" height="14" rx="4" fill="#e8742a"/><path d="M20 38h24" stroke="#8a3a10" stroke-width="1.6"/><rect x="29" y="22" width="6" height="3" rx="1.5" fill="#fff" opacity=".6"/>`],
+  fountain: u => [ 'sky', `<defs>${lin(u+'a','#7fd3ff','#2a8fd9')}</defs>
+   <path d="M32 26c-2-8-8-12-14-10M32 26c2-8 8-12 14-10M32 26V10" stroke="url(#${u}a)" stroke-width="3" fill="none" stroke-linecap="round"/>
+   <rect x="28" y="26" width="8" height="14" fill="#d6dce8"/><ellipse cx="32" cy="42" rx="22" ry="6" fill="url(#${u}a)"/><path d="M10 42v6c0 3 10 6 22 6s22-3 22-6v-6" fill="#cfd6e4"/><ellipse cx="32" cy="42" rx="22" ry="6" fill="none" stroke="#e6ebf5" stroke-width="2"/>`],
+  ring: u => [ 'lilac', `<defs>${lin(u+'a','#ffe08a','#c9963a')}${lin(u+'b','#e6f6ff','#7fc4f2')}</defs>
+   <circle cx="32" cy="38" r="15" fill="none" stroke="url(#${u}a)" stroke-width="5"/><path d="M24 18l4-6h8l4 6-8 8z" fill="url(#${u}b)"/><path d="M24 18h16M28 12l4 14 4-14" stroke="#fff" stroke-width="1" opacity=".7" fill="none"/>`],
+  money: u => [ 'mint', `<defs>${lin(u+'a','#6fe0a8','#1fa86b')}</defs>
+   <rect x="8" y="20" width="44" height="24" rx="3" fill="#2bb673" transform="rotate(-8 30 32)"/><rect x="12" y="22" width="44" height="24" rx="3" fill="url(#${u}a)"/><circle cx="34" cy="34" r="7" fill="#d4f5e6"/>
+   <path d="M34 29v10M36.5 31c-1-1.5-5-1.5-5 .5s5 1 5 3-4 2-5 .5" stroke="#1a7a52" stroke-width="1.6" fill="none"/><circle cx="18" cy="34" r="2" fill="#d4f5e6"/><circle cx="50" cy="34" r="2" fill="#d4f5e6"/>`],
+  parking: u => [ 'sky', `<defs>${lin(u+'a','#4aa8ff','#1f5fa8')}</defs>
+   <rect x="14" y="12" width="36" height="40" rx="7" fill="url(#${u}a)"/><path d="M26 44V20h8a7 7 0 0 1 0 14h-8" stroke="#fff" stroke-width="5" fill="none" stroke-linejoin="round"/>`],
   pin: u => [ 'navy', `<defs>${lin(u+'a','#7c8aa8','#3b4560')}</defs><path d="M32 52S18 38 18 27a14 14 0 0 1 28 0c0 11-14 25-14 25z" fill="url(#${u}a)"/><circle cx="32" cy="27" r="5" fill="#fff"/>`]
  };
  const svg = (name, size = 64) => {

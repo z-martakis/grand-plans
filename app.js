@@ -19,34 +19,76 @@ const BL={
  night:{n:'Nightlife',c:'#ff4f9a',ic:'champagne',cl:['bar','beer','nightclub','alcohol_shop','pub','biergarten','wine']},
  cafe:{n:'Cafés',c:'#b9773f',ic:'coffee',cl:['cafe','bakery','ice_cream']},
  eat:{n:'Food',c:'#e0533d',ic:'food',cl:['restaurant','fast_food']},
- shop:{n:'Shopping',c:'#9b6bff',ic:'bag',cl:['shop','clothing_store','grocery','jewelry','gift','books','florist','furniture','mobile_phone','toys','shoes','art','music','department_store','mall','cosmetics','perfumery','convenience','pharmacy','chemist','pet','electronics','computer','supermarket','deli','garden_centre','boutique','beauty','optician']},
- see:{n:'Sights & culture',c:'#e8a317',ic:'castle',cl:['museum','art_gallery','theatre','cinema','attraction','castle','monument','aquarium','zoo','arts_centre','entertainment','memorial','viewpoint','theme_park','library','comedy_club','bowling_alley','casino','gambling','amusement_arcade','escape_game','miniature_golf']},
+ shop:{n:'Shopping',c:'#9b6bff',ic:'bag',cl:['shop','clothing_store','grocery','jewelry','gift','books','florist','furniture','mobile_phone','toys','shoes','art','music','department_store','mall','cosmetics','perfumery','convenience','watches','tattoo','piercing','newsagent','kiosk','bridal','butcher','cheese','chocolate','confectionery','seafood','tea','beverages','pharmacy','chemist','pet','electronics','computer','supermarket','deli','garden_centre','boutique','beauty','optician']},
+ see:{n:'Sights & culture',c:'#e8a317',ic:'castle',cl:['museum','art_gallery','theatre','cinema','attraction','castle','monument','aquarium','zoo','arts_centre','entertainment','memorial','viewpoint','theme_park','library','comedy_club','bowling_alley','casino','gambling','amusement_arcade','escape_game','miniature_golf','fountain','music_venue','place_of_worship']},
  fit:{n:'Fitness & sports',c:'#f07f2a',ic:'dumbbell',cl:['fitness','fitness_centre','sports','sports_centre','stadium','swimming','ice_rink','pitch','spa','sauna','massage','yoga','dance']},
  green:{n:'Parks',c:'#2bb673',ic:'park',cl:['park','garden','playground','dog_park','nature_reserve']},
- svc:{n:'Everyday services',c:'#6b7a99',ic:'scissors',cl:['hairdresser','barber','nail_salon','laundry','dry_cleaning','bicycle','bicycle_rental','fuel','car_wash','hospital','clinic','doctors','dentist','school','college','university','post','post_office','charging_station','hardware','doityourself','video_games','outdoor','camping','marina','ferry_terminal']},
- stay:{n:'Hotels',c:'#2fa8c9',ic:'heart',cl:['lodging','hotel']}};
+ svc:{n:'Everyday services',c:'#6b7a99',ic:'scissors',cl:['hairdresser','barber','nail_salon','laundry','dry_cleaning','bicycle','bicycle_rental','fuel','car_wash','hospital','clinic','doctors','dentist','school','college','university','post','post_office','charging_station','car_rental','police','fire_station','hardware','doityourself','video_games','outdoor','camping','marina','ferry_terminal']},
+ stay:{n:'Hotels',c:'#2fa8c9',ic:'heart',cl:['lodging','hotel','hostel','motel','guest_house']}};
 const BLK=Object.keys(BL),BLC=['match',['get','class']];for(const k of BLK)BLC.push(BL[k].cl,k);BLC.push('');
 // one icon per kind of place (OpenStreetMap subclass first, then class); names catch comedy clubs and karaoke
 const PIC=[['popcorn',['cinema']],['masks',['theatre']],['mic',['comedy_club','karaoke_box']],['disco',['nightclub']],['beer',['bar','pub','biergarten','beer']],
- ['wine',['alcohol_shop','wine']],['coffee',['cafe','coffee']],['croissant',['bakery','pastry']],['icecream',['ice_cream']],['burger',['fast_food']],['dinner',['restaurant','food_court']],
+ ['wine',['alcohol_shop','wine']],['coffee',['cafe','coffee']],['croissant',['bakery']],['cake',['pastry','confectionery','cake']],['chocolate',['chocolate']],['cheese',['cheese']],['meat',['butcher']],['fish',['seafood']],['teapot',['tea']],['juice',['beverages','juice']],['icecream',['ice_cream']],['burger',['fast_food']],['dinner',['restaurant','food_court']],
  ['museum',['museum']],['palette',['art_gallery','arts_centre','art']],['monument',['monument','memorial']],['camera',['attraction','viewpoint']],['castle',['castle']],['ticket',['theme_park','entertainment']],
- ['paw',['zoo','aquarium','dog_park','pet','veterinary']],['shirt',['clothes','clothing_store','boutique','fashion']],['shoe',['shoes']],['diamond',['jewelry']],['book',['books','library']],
- ['flower',['florist','garden_centre']],['basket',['grocery','supermarket','convenience','greengrocer','deli']],['phone',['mobile_phone','electronics','computer']],['gift',['gift','toys']],
- ['bed',['lodging','hotel','hostel','motel','guest_house']],['swim',['swimming','swimming_pool','water_park']],['note',['music','musical_instrument']],['pill',['pharmacy','chemist']],
+ ['paw',['zoo','aquarium','dog_park','pet','veterinary']],['shirt',['clothes','clothing_store','boutique','fashion']],['shoe',['shoes']],['diamond',['jewelry']],['ring',['bridal','wedding']],['watch',['watches']],['tattoo',['tattoo','piercing']],['newspaper',['newsagent','kiosk']],['book',['books','library']],
+ ['flower',['florist','garden_centre']],['basket',['grocery','supermarket','convenience']],['sandwich',['deli','sandwich']],['fruit',['greengrocer','fruit']],['phone',['mobile_phone','electronics','computer']],['gift',['gift','toys']],
+ ['bed',['lodging','hotel','motel','guest_house']],['backpack',['hostel']],['swim',['swimming','swimming_pool','water_park']],['note',['music']],['guitar',['musical_instrument','music_venue']],['pill',['pharmacy','chemist']],
  ['scissors',['hairdresser','barber']],['lipstick',['beauty','cosmetics','perfumery','nail_salon']],['washer',['laundry','dry_cleaning']],['bike',['bicycle','bicycle_rental']],
- ['fuel',['fuel']],['car',['car_wash','car_repair','car']],['cross',['hospital','clinic','doctors']],['tooth',['dentist']],['gradcap',['school','college','university','kindergarten']],['envelope',['post','post_office']],
+ ['fuel',['fuel']],['car',['car_wash','car_repair','car']],['key',['car_rental']],['parking',['parking']],['badge',['police']],['helmet',['fire_station']],['cross',['hospital','clinic','doctors']],['tooth',['dentist']],['gradcap',['school','college','university','kindergarten']],['envelope',['post','post_office']],
  ['bus',['bus','bus_station']],['train',['railway','station','subway','train_station','halt']],['boat',['ferry_terminal','marina','harbour']],['bowling',['bowling_alley']],['dice',['casino','gambling']],
  ['spa',['spa','sauna','massage']],['hammer',['hardware','doityourself']],['sofa',['furniture','interior_decoration']],['glasses',['optician']],['gamepad',['video_games','amusement_arcade','games']],
- ['plug',['charging_station']],['tent',['outdoor','camping']],['golf',['golf','golf_course','miniature_golf']],['bank',['bank','atm']],
- ['dumbbell',['fitness','fitness_centre','gym','yoga','dance']],['skate',['ice_rink']],['basketball',['stadium','sports_centre','pitch','sports']],['park',['park','garden','playground','nature_reserve']]];
+ ['plug',['charging_station']],['tent',['outdoor','camping']],['golf',['golf','golf_course','miniature_golf']],['bank',['bank']],['money',['atm','bureau_de_change','money_transfer']],
+ ['dumbbell',['fitness','fitness_centre','gym','yoga','dance']],['skate',['ice_rink']],['stadium',['stadium']],['soccer',['pitch']],['basketball',['sports_centre','sports']],['slide',['playground']],['park',['park','garden','nature_reserve']],['fountain',['fountain']],['museum',['place_of_worship']]];
 const PICM=f=>{const e=['match',['get',f]];for(const [ic,v] of PIC)e.push(v,ic);return e};
 const NAMEIC=['downcase',['coalesce',['get','name:en'],['get','name'],'']];
 // words in a name that say more than the OSM type does (cuisines, comedy clubs…)
-const NAMEW=[['mic',['comedy','karaoke','open mic']],['note',['jazz','blues club','music hall']],['food',['pizza','pizzeria']],['sushi',['sushi','omakase']],['taco',['taco','taqueria','burrito','cantina']],
- ['noodles',['ramen','noodle','pho ','udon','dumpling']],['bagel',['bagel']],['donut',['donut','doughnut']],['cocktail',['cocktail','speakeasy','lounge']],['boba',['boba','bubble tea']],
- ['sandwich',['sandwich','deli','bodega','hero shop']],['bowling',['bowling','bowlero']],['dice',['casino']],['gamepad',['arcade']],['spa',[' spa','spa ']],['croissant',['patisserie']],['burger',['burger','shake shack']],['icecream',['gelato','ice cream']]];
-const PICX=['case'];for(const [ic,ws] of NAMEW)PICX.push(['any',...ws.map(w=>['>=',['index-of',w,NAMEIC],0])],ic);PICX.push([...PICM('subclass'),[...PICM('class'),'bag']]);
-function placeIcon(pr){const nm=String(pr['name:en']||pr.name||'').toLowerCase();for(const [ic,ws] of NAMEW)if(ws.some(w=>nm.includes(w)))return ic;
+// words in a name that say more than the OSM type does: venues anywhere, cuisines only for places that serve food
+const CHURCHW=['church','cathedral','chapel','basilica','parish'];
+const NAMEW=[['tennis',['tennis']],
+ ['baseball',['baseball','batting cage']],
+ ['soccer',['soccer','futbol']],
+ ['guitar',['music venue','bowery ballroom','music hall of','guitar']],
+ ['tattoo',['tattoo']],
+ ['ring',['bridal','wedding']],
+ ['backpack',['hostel']],
+ ['mic',['comedy','karaoke','open mic']],
+ ['note',['jazz','blues club','music hall']],
+ ['bowling',['bowling','bowlero']],
+ ['dice',['casino']],
+ ['gamepad',['arcade']],
+ ['spa',[' spa','spa ']]];
+const FOODW=[['steak',['steak','chophouse']],
+ ['chicken',['chicken','wings','popeyes','kfc']],
+ ['hotdog',['hot dog','nathan','gray\'s papaya']],
+ ['curry',['indian','curry','tandoor','masala','biryani']],
+ ['dumpling',['dumpling','dim sum','xiao long']],
+ ['teapot',['tea house','teahouse','tea room']],
+ ['juice',['juice','smoothie','jugo']],
+ ['salad',['salad','sweetgreen','chopt','vegan']],
+ ['fish',['seafood','oyster','fish market','fish house','fish bar','lobster','crab shack','crab house','poke bowl','poké']],
+ ['pancakes',['pancake','waffle','diner','brunch']],
+ ['cake',['cake','cupcake','dessert','magnolia bakery']],
+ ['chocolate',['chocolate','chocolatier']],
+ ['cheese',['cheese','fromagerie']],
+ ['meat',['butcher','meats']],
+ ['kebab',['halal','gyro','kebab','shawarma','falafel']],
+ ['takeout',['chinese','wok','szechuan','sichuan','hunan']],
+ ['food',['pizza','pizzeria']],
+ ['sushi',['sushi','omakase']],
+ ['taco',['taco','taqueria','burrito','cantina']],
+ ['noodles',['ramen','noodle','pho ','udon','thai']],
+ ['bagel',['bagel']],
+ ['donut',['donut','doughnut']],
+ ['cocktail',['cocktail','speakeasy','lounge']],
+ ['boba',['boba','bubble tea']],
+ ['sandwich',['sandwich','deli','bodega','hero shop']],
+ ['croissant',['patisserie']],
+ ['burger',['burger','shake shack']],
+ ['icecream',['gelato','ice cream']]];
+const FOODC=['restaurant','fast_food','cafe','bar','pub','food_court','ice_cream','bakery'];
+const PICX=['case',['all',['==',['get','class'],'place_of_worship'],['any',...CHURCHW.map(w=>['>=',['index-of',w,NAMEIC],0])]],'church'];for(const [ic,ws] of NAMEW)PICX.push(['any',...ws.map(w=>['>=',['index-of',w,NAMEIC],0])],ic);
+for(const [ic,ws] of FOODW)PICX.push(['all',['in',['get','class'],['literal',FOODC]],['any',...ws.map(w=>['>=',['index-of',w,NAMEIC],0])]],ic);PICX.push([...PICM('subclass'),[...PICM('class'),'bag']]);
+function placeIcon(pr){const nm=String(pr['name:en']||pr.name||'').toLowerCase();if(pr.class==='place_of_worship'&&CHURCHW.some(w=>nm.includes(w)))return 'church';for(const [ic,ws] of NAMEW)if(ws.some(w=>nm.includes(w)))return ic;if(FOODC.includes(pr.class))for(const [ic,ws] of FOODW)if(ws.some(w=>nm.includes(w)))return ic;
  for(const f of ['subclass','class'])for(const [ic,v] of PIC)if(v.includes(pr[f]))return ic;return 'bag'}
 const icOf=k=>BL[k]?BL[k].ic:k,PK=k=>PT[k]||BL[k];
 const POIF={bank:['==',['get','class'],'bank'],food:['in',['get','class'],['literal',['restaurant','fast_food','cafe','bar','beer','ice_cream','bakery']]],car:['==',['get','subclass'],'car'],golf:['any',['==',['get','class'],'golf'],['==',['get','subclass'],'golf_course']]};
@@ -407,7 +449,7 @@ async function addIcons(){
  for(const k of Object.keys(PT)){if(k==='fun')continue;
   map.addImage('i-'+k,await svgImage(ICONS.svg(k,S),S),{pixelRatio:2});
  }
- for(const k of new Set([...PIC.map(p=>p[0]),...NAMEW.map(p=>p[0]),'bag']))map.addImage('p-'+k,await svgImage(ICONS.svg(k,48),48),{pixelRatio:2});
+ for(const k of new Set([...PIC.map(p=>p[0]),...NAMEW.map(p=>p[0]),...FOODW.map(p=>p[0]),'church','bag']))map.addImage('p-'+k,await svgImage(ICONS.svg(k,48),48),{pixelRatio:2});
  map.addImage('i-plane',await svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 24 24">${GLYPH.plane}</svg>`,S),{pixelRatio:2});
 }
 function boot(){
