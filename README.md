@@ -8,19 +8,22 @@
 
 ## Try it
 - The public site runs on **demo missions** (made-up names and plans, real places and routes).
-- Press **?** for the controls, **P** to replay the intro, **Y** for the year in review.
+- Press **W** to play the year as a story, **?** for the controls, **P** to replay the intro, **Y** for the year in review, **T** for the transit map.
 - Click any pin, then **Set destination** to get live routes by car, subway, bike or on foot.
 
 ## What it does
 - **Live world map.** Opens with a cinematic globe spin and a dive into the city. Real streets, parks, water and 3D buildings anywhere on Earth, in an original pastel game-map style.
 - **Google Calendar, read only.** Sign in and your events become missions. Places are geocoded, flights are detected and drawn airport to airport, and everything stays in your browser. A recording mode hides real event names.
 - **AI mission writer.** Claude turns "Dinner w/ a friend 8pm" into a mission title and a one-line brief, with strict rules never to use anyone's name. A built-in writer works offline.
-- **Flights.** Detected from the event text, chained trip to trip, and optionally verified by flight number (airline, aircraft, terminal, real times).
-- **Getting there.** Live traffic and transit from HERE, turn-by-turn steps, and a full tri-state transit map (subway, PATH, LIRR, Metro-North, NJ Transit) built from public GTFS data.
+- **Flights.** Detected from the event text and verified by flight number (airline, aircraft, terminal, real times). Only your own flights count: trips on a shared calendar, or booked for someone else, are left out, and any route can be fixed from its card.
+- **Getting there.** Live traffic and transit from HERE and turn-by-turn steps. The transit map shows subway, light rail, tram and commuter rail lines in any city, and clicking a station shows its next departures. New York gets the full tri-state map (subway, PATH, LIRR, Metro-North, NJ Transit) in official colors from public GTFS data.
 - **Dense, real city.** Restaurants, cafés, bars, gyms, theaters, banks and more from OpenStreetMap, each with its own icon (over 100 original icons).
 - **Game touches.** Story and optional missions, a "Mission complete" banner, a progress tab, a yellow diamond for unseen missions, an hourglass for missions starting soon, and keyboard shortcuts for everything.
-- **Year in review.** Missions, miles flown, cities, hours of plans, busiest month, mission mix, favorite spot and farthest mission.
+- **Year in review.** Missions, miles flown, cities, hours of plans, busiest month, mission mix and farthest mission, for each year.
+- **Play my year.** A Wrapped-style story: your flight routes drawn across the map, top cities, your rhythm by weekday, biggest week, firsts and lasts, what's coming up, and a mission persona. It ends on a share card you can save as an image.
 - **Works on phones.** Bottom-sheet mission cards and shortcut chips.
+
+![Play my year](docs/play-my-year.png)
 
 ![Year in review](docs/year-in-review.png)
 
