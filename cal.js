@@ -1,5 +1,5 @@
 /* Grand Theft Agenda calendar link.
-   Reads Google Calendar (read only) and turns events into missions. The public site shows demo missions with
+   Reads Google Calendar (read only) or an .ics file from any calendar app and turns events into missions. The public site shows demo missions with
    made-up names; your own events only ever live in this browser (localStorage) after you sign in.
    Runs before app.js: if you chose "My calendar", it swaps MM.missions for your cached missions. */
 (function(){
@@ -12,7 +12,7 @@ const GAPI='https://www.googleapis.com/calendar/v3';
 const MODEL='claude-opus-5-5';
 const SDK_URL='https://esm.sh/@anthropic-ai/sdk@1.20.0';
 const TYPES=['date','work','fit','social','travel'];
-const PARSER=6,BUILD='Dec 14 · v6 (flights leave from home)'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
+const PARSER=6,BUILD='Dec 17 · v6 (calendar files)'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
 
 /* ---------- swap in your missions (before app.js reads MM) ---------- */
 const cache=S.get('gp-cal',null);
@@ -21,7 +21,7 @@ if(mine){const ov=S.get('gp-flt',{}),rt=S.get('gp-route',{});
  for(const m of cache.missions){const r=rt[m.id];if(m.flight&&r){m.flight=[r.f.n,r.t.n];if(m.fx)delete m.fx.v;for(const a of [r.f,r.t])(cache.airports||(cache.airports={}))[a.n]=a;m.brief=`Wheels up to ${r.t.city}. Clear security early, the gate closes 15 minutes before departure.`;m.fixed=1}}MM.missions=cache.missions.filter(m=>!m.flight||(m.id in ov?!!ov[m.id]:!m.other));Object.assign(MM.airports,cache.airports||{});for(const c of cache.cities||[])MM.cities.push(c)}
 window.CAL={setRoute:async(id,f,t)=>{await airports();const code=x=>{x=(x||'').trim();return AIR[x.toUpperCase()]&&!NOTAIR.has(x.toUpperCase())?x.toUpperCase():cityAir(x)};const fa=code(f),tb=code(t);
   if(!fa||!tb)throw new Error('Use airport codes like JFK or TPA');if(fa===tb)throw new Error('From and To are the same');const a=AIR[fa],b=AIR[tb];
-  const rt=S.get('gp-route',{});rt[id]={f:{n:fa,city:a[1],lat:a[2],lon:a[3]},t:{n:tb,city:b[1],lat:b[2],lon:b[3]}};S.set('gp-route',rt);location.reload()},notMine:id=>{const o=S.get('gp-flt',{});o[id]=0;S.set('gp-flt',o);location.reload()},source:mine?'mine':'demo',priv:()=>!!S.get('gp-priv',false),synced:mine?cache.synced:0,stale:mine&&cache.v!==PARSER};
+  const rt=S.get('gp-route',{});rt[id]={f:{n:fa,city:a[1],lat:a[2],lon:a[3]},t:{n:tb,city:b[1],lat:b[2],lon:b[3]}};S.set('gp-route',rt);location.reload()},notMine:id=>{const o=S.get('gp-flt',{});o[id]=0;S.set('gp-flt',o);location.reload()},source:mine?'mine':'demo',src:mine?(cache.src||'google'):'',files:mine?(cache.files||[]):[],priv:()=>!!S.get('gp-priv',false),synced:mine?cache.synced:0,stale:mine&&cache.v!==PARSER};
 
 /* ---------- small helpers ---------- */
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
@@ -131,7 +131,7 @@ function flightOf(ev,ctx){
 const CONF=/\b(confirmation|conf\.?|record locator|booking (?:ref(?:erence)?|code|number)|reservation (?:code|number|#)|pnr|e-?ticket)\b\s*(?:#|no\.?|number|code)?\s*[:#]?\s*([A-Z0-9]{5,8})\b/i;
 const PAX=/\b(passengers?|travell?ers?|names?)\b\s*:/i;
 function flightMine(c,e,summary,no){
- const fc=S.get('gp-flt-cals',null),calOk=fc?fc.includes(c.id):c.primary;
+ const fc=S.get('gp-flt-cals',null),calOk=c.file||(fc?fc.includes(c.id):c.primary); // a file you uploaded is yours
  if(!calOk)return 'from a shared calendar';
  const txt=[summary,e.location||'',e.description||''].join('\n'),me=S.get('gp-my-name','').trim().toLowerCase();
  const named=me&&me.split(/\s+/).filter(w=>w.length>1).some(w=>new RegExp('\\b'+w.replace(/[^a-z\u00c0-\u024f'-]/g,'')+'\\b','i').test(txt));
@@ -200,14 +200,118 @@ async function listEvents(calId,from,to){const out=[];let pageToken='';
   out.push(...(d.items||[]));pageToken=d.nextPageToken||''}while(pageToken&&out.length<5000);
  return out}
 
+/* ---------- calendar files (.ics from Apple, Outlook, Proton, Fastmail...): read here, never uploaded ---------- */
+const WINTZ={'eastern standard time':'America/New_York','us eastern standard time':'America/New_York','central standard time':'America/Chicago','mountain standard time':'America/Denver','us mountain standard time':'America/Phoenix',
+ 'pacific standard time':'America/Los_Angeles','alaskan standard time':'America/Anchorage','hawaiian standard time':'Pacific/Honolulu','atlantic standard time':'America/Halifax','gmt standard time':'Europe/London','greenwich standard time':'Atlantic/Reykjavik',
+ 'w. europe standard time':'Europe/Berlin','romance standard time':'Europe/Paris','central europe standard time':'Europe/Budapest','central european standard time':'Europe/Warsaw','e. europe standard time':'Europe/Bucharest','gtb standard time':'Europe/Athens',
+ 'fle standard time':'Europe/Helsinki','russian standard time':'Europe/Moscow','israel standard time':'Asia/Jerusalem','arabian standard time':'Asia/Dubai','india standard time':'Asia/Kolkata','china standard time':'Asia/Shanghai','singapore standard time':'Asia/Singapore',
+ 'tokyo standard time':'Asia/Tokyo','korea standard time':'Asia/Seoul','aus eastern standard time':'Australia/Sydney','e. australia standard time':'Australia/Brisbane','new zealand standard time':'Pacific/Auckland','sa pacific standard time':'America/Bogota',
+ 'e. south america standard time':'America/Sao_Paulo','argentina standard time':'America/Argentina/Buenos_Aires','central standard time (mexico)':'America/Mexico_City','utc':'UTC','coordinated universal time':'UTC'};
+const tzOk={};
+function zone(tz){if(!tz)return null;tz=tz.replace(/^"|"$/g,'').replace(/^\/[^/]+\/[^/]+\//,''); // strip "/mozilla.org/20050126_1/" style prefixes
+ const z=WINTZ[tz.toLowerCase()]||tz;if(z in tzOk)return tzOk[z];try{new Intl.DateTimeFormat('en-US',{timeZone:z});tzOk[z]=z}catch(e){tzOk[z]=null}return tzOk[z]}
+// wall clock (y,m,d,h,mi as a UTC Date) in a time zone -> the real instant
+function wallToMs(w,tz){if(!tz)return new Date(w.getUTCFullYear(),w.getUTCMonth(),w.getUTCDate(),w.getUTCHours(),w.getUTCMinutes()).getTime(); // floating: this browser's time
+ if(tz==='UTC')return +w;
+ const f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'});
+ const off=t=>{const o=Object.fromEntries(f.formatToParts(new Date(t)).map(x=>[x.type,x.value]));return Date.UTC(+o.year,o.month-1,+o.day,+o.hour%24,+o.minute)-Math.floor(t/6e4)*6e4};
+ let t=+w-off(+w);t=+w-off(t);return t}
+function icsDate(v,params){const m=v.match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)?(Z)?)?/);if(!m)return null;
+ const w=new Date(Date.UTC(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)));
+ if(!m[4]||params.VALUE==='DATE')return {allDay:1,w,tz:null};
+ return {w,tz:m[7]?'UTC':zone(params.TZID)}}
+const ymd=w=>`${w.getUTCFullYear()}-${pad(w.getUTCMonth()+1)}-${pad(w.getUTCDate())}`;
+function durMs(v){const m=(v||'').match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);if(!m)return null;
+ return (m[1]==='-'?-1:1)*((+m[2]||0)*6048e5+(+m[3]||0)*864e5+(+m[4]||0)*36e5+(+m[5]||0)*6e4+(+m[6]||0)*1e3)}
+const unesc=s=>s.replace(/\\([nN])/g,'\n').replace(/\\([,;\\])/g,'$1');
+function parseIcs(text){
+ const lines=text.replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n'),out=[],calName=[];let ev=null,depth=0;
+ for(const ln of lines){
+  if(/^BEGIN:VEVENT$/i.test(ln)){ev={p:{}};depth=0;continue}
+  if(/^END:VEVENT$/i.test(ln)){if(ev)out.push(ev);ev=null;continue}
+  const c=ln.indexOf(':');if(c<0)continue;
+  let head=ln.slice(0,c),val=ln.slice(c+1);
+  // a colon inside a quoted parameter (TZID="..:..") belongs to the head
+  while((head.match(/"/g)||[]).length%2){const n=val.indexOf(':');if(n<0)break;head+=':'+val.slice(0,n);val=val.slice(n+1)}
+  const [name,...ps]=head.split(';'),key=name.toUpperCase(),params={};for(const x of ps){const i=x.indexOf('=');if(i>0)params[x.slice(0,i).toUpperCase()]=x.slice(i+1).replace(/^"|"$/g,'')}
+  if(!ev){if(key==='X-WR-CALNAME')calName.push(unesc(val));continue}
+  if(/^BEGIN:/i.test(ln)){depth++;continue}if(/^END:/i.test(ln)){depth--;continue}if(depth)continue; // skip VALARM inside events
+  if(key==='EXDATE'||key==='RDATE')(ev.p[key]||(ev.p[key]=[])).push(...val.split(',').map(v=>[v,params]));
+  else if(!(key in ev.p))ev.p[key]=[val,params];
+ }
+ return {events:out,name:calName[0]||''};
+}
+const DOW=['SU','MO','TU','WE','TH','FR','SA'];
+// every start of a repeating event inside [lo,hi), as wall-clock Dates
+function expand(start,rule,lo,hi){
+ const r=Object.fromEntries(rule.split(';').map(x=>x.split('=')).map(([k,v])=>[k.toUpperCase(),v||'']));
+ const f=r.FREQ,iv=Math.max(1,+r.INTERVAL||1),count=+r.COUNT||0,until=r.UNTIL?icsDate(r.UNTIL,{}):null,untilW=until?(until.tz==='UTC'?null:until.w):null,untilMs=until&&until.tz==='UTC'?+until.w:null;
+ const byday=(r.BYDAY||'').split(',').filter(Boolean).map(x=>{const m=x.match(/^([+-]?\d+)?([A-Z]{2})$/i);return m?{n:+m[1]||0,d:DOW.indexOf(m[2].toUpperCase())}:null}).filter(Boolean);
+ const bymd=(r.BYMONTHDAY||'').split(',').filter(Boolean).map(Number),bymo=(r.BYMONTH||'').split(',').filter(Boolean).map(Number);
+ const hms=[start.getUTCHours(),start.getUTCMinutes()],out=[];let n=0,guard=0;
+ const at=(y,mo,d)=>new Date(Date.UTC(y,mo,d,...hms));
+ const nth=(y,mo,b)=>{const days=[];const last=new Date(Date.UTC(y,mo+1,0)).getUTCDate();for(let d=1;d<=last;d++)if(new Date(Date.UTC(y,mo,d)).getUTCDay()===b.d)days.push(d);
+  return b.n?[days[b.n>0?b.n-1:days.length+b.n]].filter(Boolean):days};
+ const push=w=>{if(w<start)return true;if(untilW&&w>untilW)return false;if(untilMs!=null&&+w-36e5*14>untilMs)return false;if(count&&n>=count)return false;n++;if(w>=lo&&w<hi)out.push(w);return w<hi};
+ let y=start.getUTCFullYear(),mo=start.getUTCMonth(),d0=start.getUTCDate();
+ for(let i=0;guard++<5000;i++){let cand=[];
+  if(f==='DAILY')cand=[at(y,mo,d0+i*iv)];
+  else if(f==='WEEKLY'){const ws=at(y,mo,d0-start.getUTCDay()+i*7*iv);const ds=byday.length?byday.map(b=>b.d):[start.getUTCDay()];
+   cand=ds.sort((a,b)=>a-b).map(d=>at(ws.getUTCFullYear(),ws.getUTCMonth(),ws.getUTCDate()+d))}
+  else if(f==='MONTHLY'){const m=new Date(Date.UTC(y,mo+i*iv,1)),Y=m.getUTCFullYear(),M=m.getUTCMonth(),last=new Date(Date.UTC(Y,M+1,0)).getUTCDate();
+   if(byday.length)cand=byday.flatMap(b=>nth(Y,M,b)).map(d=>at(Y,M,d));
+   else cand=(bymd.length?bymd:[d0]).map(d=>d<0?last+1+d:d).filter(d=>d>=1&&d<=last).map(d=>at(Y,M,d))}
+  else if(f==='YEARLY'){const Y=y+i*iv,ms=bymo.length?bymo.map(x=>x-1):[mo];
+   cand=ms.flatMap(M=>byday.length?byday.flatMap(b=>nth(Y,M,b)).map(d=>at(Y,M,d)):[at(Y,M,d0)].filter(w=>w.getUTCMonth()===M))}
+  else return out;
+  cand.sort((a,b)=>a-b);let go=true;for(const w of cand)if(!push(w)){go=false;break}
+  if(!go)break}
+ return out}
+async function importIcs(files,progress){
+ const now=new Date(),lo=new Date(Date.UTC(now.getFullYear(),0,1)),hi=new Date(Date.UTC(now.getFullYear()+2,0,1)); // same window as Google: this year and next
+ const evs=[],names=[];
+ for(const file of files){
+  progress(`Reading ${file.name}…`);const text=await file.text();
+  if(!/BEGIN:VCALENDAR/i.test(text))throw new Error(`${file.name} is not a calendar file. Export an .ics file from your calendar app.`);
+  const {events,name}=parseIcs(text),label=name||file.name.replace(/\.(ics|ical|ifb|icalendar)$/i,''),cal={id:'file:'+label,name:label,file:1};names.push(label);
+  const moved={};for(const e of events)if(e.p['RECURRENCE-ID']){const r=icsDate(...e.p['RECURRENCE-ID']);if(r)moved[(e.p.UID||[''])[0]+'|'+wallToMs(r.w,r.tz)]=1}
+  for(const e of events){const P=k=>e.p[k]?e.p[k][0]:'';
+   const st=e.p.DTSTART&&icsDate(...e.p.DTSTART);if(!st)continue;
+   let len;const en=e.p.DTEND&&icsDate(...e.p.DTEND),du=durMs(P('DURATION'));
+   len=en?(st.allDay?en.w-st.w:wallToMs(en.w,en.tz)-wallToMs(st.w,st.tz)):du!=null?du:st.allDay?864e5:0;
+   const uid=P('UID')||hash(P('SUMMARY')+P('DTSTART')),geo=(P('GEO').match(/^(-?[\d.]+)[;,](-?[\d.]+)$/)||(e.p['X-APPLE-STRUCTURED-LOCATION']||[''])[0].match(/geo:(-?[\d.]+),(-?[\d.]+)/));
+   const base={summary:unesc(P('SUMMARY')),location:unesc(P('LOCATION')).replace(/\s*\n+\s*/g,', '),description:unesc(P('DESCRIPTION')),status:/cancel/i.test(P('STATUS'))?'cancelled':'confirmed',
+    htmlLink:/^https?:\/\//.test(P('URL'))?P('URL'):'',...(geo?{geo:[+geo[1],+geo[2]]}:{})};
+   let starts=[st.w];
+   if(e.p.RRULE&&!e.p['RECURRENCE-ID']){starts=expand(st.w,P('RRULE'),new Date(+lo-864e5*400),hi);
+    for(const [v,pr] of e.p.RDATE||[]){const r=icsDate(v,{...e.p.DTSTART[1],...pr});if(r)starts.push(r.w)}
+    const ex=new Set((e.p.EXDATE||[]).map(([v,pr])=>{const r=icsDate(v,{...e.p.DTSTART[1],...pr});return r?(st.allDay?ymd(r.w):wallToMs(r.w,r.tz)):null}));
+    starts=starts.filter(w=>!ex.has(st.allDay?ymd(w):wallToMs(w,st.tz))&&!moved[uid+'|'+wallToMs(w,st.tz)])}
+   for(const w of starts){
+    const ms=st.allDay?0:wallToMs(w,st.tz);if(st.allDay?(w<lo||w>=hi):(ms<+lo-864e5||ms>=+hi))continue;
+    const ev={...base,id:uid+'|'+(st.allDay?ymd(w):ms)};
+    if(st.allDay){const e2=new Date(+w+Math.max(len,864e5));ev.start={date:ymd(w)};ev.end={date:ymd(e2)}}
+    else{ev.start={dateTime:new Date(ms).toISOString()};ev.end={dateTime:new Date(ms+Math.max(len,0)).toISOString()}}
+    evs.push([cal,ev]);if(evs.length>=8000)break}
+  }
+ }
+ if(!evs.length)throw new Error(`No events from ${now.getFullYear()} or ${now.getFullYear()+1} in ${files.length>1?'those files':'that file'}.`);
+ progress(`Found ${evs.length} events. Building missions…`);
+ return build(evs,progress,{src:'file',files:names});
+}
+
 /* ---------- sync: events -> missions ---------- */
 async function sync(progress){
- const home=S.get('mm-me',null)||MM.home,now=new Date();
+ const now=new Date();
  const from=new Date(now.getFullYear(),0,1),to=new Date(now.getFullYear()+2,0,1); // this year and next, January to December
  progress('Signing in to Google…');await getToken();S.set('gp-consented',true);
  progress('Reading your calendars…');
  let cals=await listCalendars();const saved=S.get('gp-cals',null);if(saved)cals=cals.map(c=>({...c,on:saved.includes(c.id)}));S.set('gp-cal-list',cals);
  const evs=[];for(const c of cals.filter(c=>c.on)){progress(`Reading ${c.name}…`);for(const e of await listEvents(c.id,from,to))evs.push([c,e])}
+ return build(evs,progress,{src:'google'});
+}
+async function build(evs,progress,meta){
+ const home=S.get('mm-me',null)||MM.home;
  await airports();
  const missions=[],usedAir={},cities=[],seenCity=[...MM.cities];let skipped=0,n=0;const fctx={home:homeAir(home),last:null};
  evs.sort((a,b)=>new Date(a[1].start?.dateTime||a[1].start?.date)-new Date(b[1].start?.dateTime||b[1].start?.date));
@@ -235,7 +339,7 @@ async function sync(progress){
   const loc=(e.location||'').trim();
   if(!loc||isVirtual(loc)){skipped++;continue}
   progress(`Finding places… ${n} of ${evs.length}`);
-  const g=await geocode(loc,home);if(!g){skipped++;continue}
+  const g=await geocode(loc,home)||(e.geo?[e.geo[0],e.geo[1],'']:null);if(!g){skipped++;continue}
   const parts=loc.split(',').map(s=>s.trim()).filter(Boolean),city=g[2]||'';
   const place=parts[0]+(city&&parts[0]!==city?', '+city:'');
   if(city&&!seenCity.some(x=>miles({lat:x[1],lon:x[2]},{lat:g[0],lon:g[1]})<40)){const row=[city,g[0],g[1]];cities.push(row);seenCity.push(row)}
@@ -243,7 +347,7 @@ async function sync(progress){
   missions.push({...base,...w,mono:w.type[0].toUpperCase(),place,lat:g[0],lon:g[1]});
   if(fctx.last&&+start>fctx.last.t&&isFinite(home.lat)&&miles(home,{lat:g[0],lon:g[1]})<60)fctx.last=null; // back home
  }
- const data={v:PARSER,missions,airports:usedAir,cities,synced:Date.now(),skipped,total:evs.length};
+ const data={v:PARSER,...meta,missions,airports:usedAir,cities,synced:Date.now(),skipped,total:evs.length};
  if(S.get('gp-ai-on',false)&&S.get('gp-ai-key',''))try{await aiWrite(data,progress)}catch(e){progress('Claude could not write missions ('+e.message+'). Using the built-in writer.');await sleep(1500)}
  S.set('gp-cal',data);S.set('gp-cal-mode','mine');return data;
 }
@@ -287,7 +391,7 @@ async function aiWrite(data,progress){
 function ui(){
  const note=document.getElementById('note');if(!note)return;
  const set=()=>{note.innerHTML=CAL.source==='mine'
-  ?`<span><b>Your Google Calendar</b> · synced ${ago(CAL.synced)}${CAL.stale?'<br><em class="stale">Your whole year can load now. Sync to update.</em>':''}</span><button id="calGo" type="button">Calendar</button>`
+  ?`<span><b>${CAL.src==='file'?'Your calendar file':'Your Google Calendar'}</b> · ${CAL.src==='file'?'loaded':'synced'} ${ago(CAL.synced)}${CAL.stale?`<br><em class="stale">${CAL.src==='file'?'Upload your file again to get the latest mission writer.':'Your whole year can load now. Sync to update.'}</em>`:''}</span><button id="calGo" type="button">Calendar</button>`
   :`<span><b>You're viewing demo missions.</b> The names and plans are made up; the map, places and routes are real.</span><button id="calGo" type="button">Connect a calendar</button>`;
   note.querySelector('#calGo').onclick=()=>toggle(true)};
  set();
@@ -296,10 +400,17 @@ function ui(){
  const draw=()=>{const cals=S.get('gp-cal-list',[]),c=S.get('gp-cal',null),fcals=S.get('gp-flt-cals',null),ov=S.get('gp-flt',{}),
   left=(c&&c.missions||[]).filter(m=>m.flight&&!(m.id in ov?ov[m.id]:!m.other)),ai=S.get('gp-ai-on',false),hasKey=!!S.get('gp-ai-key','');
   p.innerHTML=`<div class="ch"><b>Calendar</b><button class="x" id="calX" aria-label="Close">✕</button></div>
-  <div class="cs" role="radiogroup" aria-label="Missions from"><button id="calDemo" role="radio" aria-checked="${CAL.source==='demo'}">Demo missions</button><button id="calMine" role="radio" aria-checked="${CAL.source==='mine'}">My Google Calendar</button></div>
-  ${CFG.googleClientId?`<button class="pri" id="calSync">${c?'Sync now':'Connect Google Calendar'}</button>
-   <p class="cm">${c?'':'<b>Private preview:</b> only invited Google accounts can connect for now. Everyone else can explore the demo, which works exactly the same. '}Read only. Grand Theft Agenda never changes your calendar. Your events stay in this browser.${c?` Last sync ${ago(c.synced)}: ${c.missions.length} missions${c.skipped?`, ${c.skipped} events with no place were left off the map`:''}.`:''}</p>`
-  :`<p class="cm">Connecting a calendar needs a Google client ID in config.js. Until then, the demo shows what it looks like.</p>`}
+  <div class="cs" role="radiogroup" aria-label="Missions from"><button id="calDemo" role="radio" aria-checked="${CAL.source==='demo'}">Demo missions</button><button id="calMine" role="radio" aria-checked="${CAL.source==='mine'}">My calendar</button></div>
+  ${CFG.googleClientId?`<button class="pri" id="calSync">${c&&c.src!=='file'?'Sync now':'Connect Google Calendar'}</button>`:''}
+  <div class="cu" id="calDrop"><button class="up" id="calFile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>${c&&c.src==='file'?'Upload a newer .ics file':'Upload a calendar file (.ics)'}</button>
+   <input type="file" id="calIcs" accept=".ics,.ical,.ifb,.icalendar,text/calendar" multiple hidden>
+   <p class="cm">Apple, Outlook, Proton, Fastmail or any app that exports .ics. You can also drop the file anywhere on the map.</p>
+   <details class="chow"><summary>How do I export one?</summary><ul>
+    <li><b>Apple Calendar (Mac):</b> select a calendar, then File › Export › Export…</li>
+    <li><b>Outlook (Windows):</b> open Calendar, then File › Save Calendar, and choose Whole calendar under More Options.</li>
+    <li><b>Outlook (web or new Outlook):</b> Settings › Calendar › Shared calendars › Publish a calendar, then download the ICS link.</li>
+    <li><b>iPhone only:</b> turn on iCloud Calendars, then export from icloud.com/calendar on a computer.</li></ul></details></div>
+  <p class="cm">${c?'':CFG.googleClientId?'<b>Private preview:</b> Google sign-in is invite only for now. Calendar files work for everyone. ':''}Read only: your events stay in this browser, and files are never uploaded.${c?` ${c.src==='file'?`Loaded ${esc((c.files||[]).join(', '))}`:'Last sync'} ${ago(c.synced)}: ${c.missions.length} missions${c.skipped?`, ${c.skipped} events with no place were left off the map`:''}.`:''}</p>
   ${cals.length?`<fieldset class="cl"><legend>Calendars to read</legend>${cals.map(k=>`<div class="clr"><label><input type="checkbox" value="${esc(k.id)}" ${k.on?'checked':''}><i style="background:${/^#[0-9a-f]{3,8}$/i.test(k.color||'')?k.color:'#888'}"></i>${esc(k.name)}</label><label class="cfl" title="Count flights from this calendar as yours"><input type="checkbox" data-fl="${esc(k.id)}" ${(fcals?fcals.includes(k.id):k.primary)?'checked':''}> my flights</label></div>`).join('')}</fieldset>`:''}
   <fieldset class="cy"><legend>Your flights only</legend>
    <p class="cm">A flight counts when it is on a calendar marked "my flights" and has a flight number or confirmation number, or came from your Gmail. Add your name as it appears on tickets so trips booked for someone else are left out.</p>
@@ -321,9 +432,10 @@ function ui(){
   const st=t=>{p.querySelector('.cst').textContent=t||''};
   p.querySelector('#calX').onclick=()=>toggle(false);
   p.querySelector('#calDemo').onclick=()=>{if(CAL.source==='demo')return;S.set('gp-cal-mode','demo');location.reload()};
-  p.querySelector('#calMine').onclick=()=>{if(CAL.source==='mine')return;if(S.get('gp-cal',null)){S.set('gp-cal-mode','mine');location.reload()}else if(CFG.googleClientId)run();else st('Add a Google client ID first.')};
+  p.querySelector('#calMine').onclick=()=>{if(CAL.source==='mine')return;if(S.get('gp-cal',null)){S.set('gp-cal-mode','mine');location.reload()}else if(CFG.googleClientId)run();else p.querySelector('#calIcs').click()};
   const run=async()=>{const b=p.querySelector('#calSync');if(b)b.disabled=true;try{const d=await sync(st);st(`Loaded ${d.missions.length} missions. Opening your map…`);setTimeout(()=>location.reload(),600)}catch(e){st(e.message);if(b)b.disabled=false}};
   p.querySelector('#calSync')&&(p.querySelector('#calSync').onclick=run);
+  const fi=p.querySelector('#calIcs');p.querySelector('#calFile').onclick=()=>fi.click();fi.onchange=()=>{if(fi.files.length)runFile([...fi.files])};
   p.querySelectorAll('.cl input[data-fl]').forEach(i=>i.onchange=()=>{S.set('gp-flt-cals',[...p.querySelectorAll('.cl input[data-fl]:checked')].map(x=>x.dataset.fl));st('Sync now to apply.')});
   p.querySelector('#calName').onchange=e=>{S.set('gp-my-name',e.target.value.trim());st('Sync now to apply.')};
   p.querySelectorAll('[data-mine]').forEach(b=>b.onclick=()=>{const o=S.get('gp-flt',{});o[b.dataset.mine]=1;S.set('gp-flt',o);location.reload()});
@@ -337,6 +449,21 @@ function ui(){
   p.querySelector('#calClear')&&(p.querySelector('#calClear').onclick=()=>{if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});
    for(const x of ['gp-cal','gp-cal-list','gp-cals','gp-geo','gp-ai','gp-consented','gp-fn'])S.del(x);S.set('gp-cal-mode','demo');location.reload()});
  };
+ async function runFile(files){
+  files=files.filter(f=>/\.(ics|ical|ifb|icalendar)$/i.test(f.name)||f.type==='text/calendar');
+  const st=t=>{const el=p.querySelector('.cst');if(el)el.textContent=t||''};
+  if(!p.classList.contains('on'))toggle(true);
+  if(!files.length){st('That is not a calendar file. Choose an .ics file exported from your calendar app.');return}
+  p.querySelectorAll('button').forEach(b=>{if(b.id!=='calX')b.disabled=true});
+  try{const d=await importIcs(files,st);st(`Loaded ${d.missions.length} missions from ${d.total} events. Opening your map…`);setTimeout(()=>location.reload(),700)}
+  catch(e){st(e.message);p.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ }
+ // drop an .ics anywhere on the page
+ let dragN=0;const hasFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+ document.addEventListener('dragenter',e=>{if(!hasFiles(e))return;dragN++;document.body.classList.add('icsdrag')});
+ document.addEventListener('dragleave',e=>{if(!hasFiles(e))return;if(--dragN<=0){dragN=0;document.body.classList.remove('icsdrag')}});
+ document.addEventListener('dragover',e=>{if(hasFiles(e)){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+ document.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();dragN=0;document.body.classList.remove('icsdrag');runFile([...e.dataTransfer.files])});
  function toggle(on){on=on??!p.classList.contains('on');p.classList.toggle('on',on);if(on){draw();setTimeout(()=>p.querySelector('.cs [aria-checked=true]')?.focus(),30)}}
  CAL.toggle=toggle;
  if(CAL.stale)setTimeout(()=>{if(!document.getElementById('intro'))toggle(true);else{const w=setInterval(()=>{if(!document.getElementById('intro')){clearInterval(w);toggle(true)}},500)}},800);

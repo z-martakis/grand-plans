@@ -549,3 +549,12 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #clock{align-self:flex-start;padding:7px 16px 6px}
 #hud{gap:6px}#hud div{padding:3px 5px 3px 14px;line-height:1.1}
 @media (max-width:760px){#clock{padding:5px 12px 4px}#hud{gap:4px}#hud div{padding:2px 4px 2px 10px}}
+/* calendar file upload (.ics) */
+#calp .cu{display:grid;gap:6px}
+#calp .up{min-height:42px;border-radius:6px;background:rgba(255,255,255,.08);color:#fff;border:1px dashed rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;gap:8px;font:700 16px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em;transition:background .15s,border-color .15s}
+#calp .up:hover,#calp .up:focus-visible{background:rgba(255,255,255,.14);border-color:#fff}
+#calp .up svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#calp .chow summary{cursor:pointer;font-size:13px;color:var(--mute)}
+#calp .chow ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px;font-size:13px;color:var(--mute)}
+#calp .chow b{color:#fff;font-weight:600}
+body.icsdrag::after{content:"Drop your calendar file";position:fixed;inset:12px;z-index:60;display:flex;align-items:center;justify-content:center;border:3px dashed var(--pink);border-radius:18px;background:rgba(14,16,26,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font:700 clamp(28px,5vw,48px) "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;pointer-events:none}
