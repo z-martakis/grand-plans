@@ -441,7 +441,7 @@ function ui(){
  const note=document.getElementById('note');if(!note)return;
  const set=()=>{note.innerHTML=CAL.source==='mine'
   ?`<span><b>${{file:'Your calendar file',outlook:'Your Outlook calendar'}[CAL.src]||'Your Google Calendar'}</b> · ${CAL.src==='file'?'loaded':'synced'} ${ago(CAL.synced)}${CAL.stale?`<br><em class="stale">${CAL.src==='file'?'Upload your file again to get the latest mission writer.':'Your whole year can load now. Sync to update.'}</em>`:''}</span><button id="calGo" type="button">Calendar</button>`
-  :`<span><b>You're viewing demo missions.</b> The names and plans are made up; the map, places and routes are real.</span><button id="calGo" type="button">Connect a calendar</button>`;
+  :`<span><b>You're viewing demo missions.</b> The names are made up, the map is real. Connect Google or Outlook, or upload an .ics file from Apple Calendar.</span><button id="calGo" type="button">Connect a calendar</button>`;
   note.querySelector('#calGo').onclick=()=>toggle(true)};
  set();
  const p=document.createElement('div');p.id='calp';p.setAttribute('role','dialog');p.setAttribute('aria-label','Calendar');
