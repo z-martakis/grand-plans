@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Signing in…</title><meta name="robots" content="noindex">
+<body style="background:#1e2230;color:#fff;font:16px system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0">Signing you in…
+<script>
+// Microsoft sends the sign-in result here; hand it to the Grand Theft Agenda window that opened this one, then close.
+if(window.opener){window.opener.postMessage({gpMs:location.search},location.origin);window.close()}
+else document.body.textContent='You can close this window.';
+</script>
