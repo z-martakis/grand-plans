@@ -14,6 +14,7 @@
 ## What it does
 - **Live world map.** Opens with a cinematic globe spin and a dive into the city. Real streets, parks, water and 3D buildings anywhere on Earth, in an original pastel game-map style.
 - **Google Calendar, read only.** Sign in and your events become missions. Places are geocoded, flights are detected and drawn airport to airport, and everything stays in your browser. A recording mode hides real event names.
+- **Any other calendar, from a file.** Upload or drop an .ics export from Apple Calendar, Outlook, Proton, Fastmail and others. Repeating events, time zones and Apple map pins are read right in the browser; the file is never uploaded.
 - **AI mission writer.** Claude turns "Dinner w/ a friend 8pm" into a mission title and a one-line brief, with strict rules never to use anyone's name. A built-in writer works offline.
 - **Flights.** Detected from the event text and verified by flight number (airline, aircraft, terminal, real times). Only your own flights count: trips on a shared calendar, or booked for someone else, are left out, and any route can be fixed from its card.
 - **Getting there.** Live traffic and transit from HERE and turn-by-turn steps. The transit map shows subway, light rail, tram and commuter rail lines in any city, and clicking a station shows its next departures. New York gets the full tri-state map (subway, PATH, LIRR, Metro-North, NJ Transit) in official colors from public GTFS data.
@@ -38,7 +39,7 @@ A few things it had to figure out along the way:
 ## How it's built
 - Plain HTML, CSS and JavaScript, no build step, hosted on GitHub Pages.
 - [MapLibre GL JS](https://maplibre.org/) 5 with globe projection on [OpenFreeMap](https://openfreemap.org/) vector tiles (© OpenStreetMap contributors).
-- `app.js` is the app, `cal.js` reads Google Calendar and writes missions, `live.js` calls HERE, `mapstyle.js` is the map style, `icons.js` the icon set and `data.js` the demo missions.
+- `app.js` is the app, `cal.js` reads Google Calendar or .ics files and writes missions, `live.js` calls HERE, `mapstyle.js` is the map style, `icons.js` the icon set and `data.js` the demo missions.
 - Keys in `config.js` are public by design: the HERE key is locked to this domain, and the Google client ID only signs in invited test users. Personal keys (Claude, flight lookup) are pasted into the site and stay in your browser.
 
 ## Privacy
