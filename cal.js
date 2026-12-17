@@ -1,5 +1,5 @@
 /* Grand Theft Agenda calendar link.
-   Reads Google Calendar (read only) or an .ics file from any calendar app and turns events into missions. The public site shows demo missions with
+   Reads Google Calendar or Outlook (read only), or an .ics file from any calendar app and turns events into missions. The public site shows demo missions with
    made-up names; your own events only ever live in this browser (localStorage) after you sign in.
    Runs before app.js: if you chose "My calendar", it swaps MM.missions for your cached missions. */
 (function(){
@@ -12,7 +12,7 @@ const GAPI='https://www.googleapis.com/calendar/v3';
 const MODEL='claude-opus-5-5';
 const SDK_URL='https://esm.sh/@anthropic-ai/sdk@1.20.0';
 const TYPES=['date','work','fit','social','travel'];
-const PARSER=6,BUILD='Dec 17 · v6 (calendar files)'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
+const PARSER=6,BUILD='Dec 17 · v6 (Outlook + calendar files)'; // bump PARSER when event reading changes, so old synced data asks for a re-sync
 
 /* ---------- swap in your missions (before app.js reads MM) ---------- */
 const cache=S.get('gp-cal',null);
@@ -300,13 +300,62 @@ async function importIcs(files,progress){
  return build(evs,progress,{src:'file',files:names});
 }
 
+/* ---------- Outlook / Microsoft 365 (sign-in with PKCE in a popup, read only through Microsoft Graph) ---------- */
+const MS_AUTH='https://login.microsoftonline.com/common/oauth2/v2.0',MS_SCOPE='https://graph.microsoft.com/Calendars.Read',GRAPH='https://graph.microsoft.com/v1.0';
+const msRedirect=()=>new URL('ms-auth.html',location.href.split(/[?#]/)[0].replace(/[^/]*$/,'')).href;
+let msToken=null,msExp=0;
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function msGetToken(){
+ if(msToken&&Date.now()<msExp-60000)return msToken;
+ if(!CFG.microsoftClientId)throw new Error('This site has no Microsoft client ID yet.');
+ const verifier=b64u(crypto.getRandomValues(new Uint8Array(32))),state=b64u(crypto.getRandomValues(new Uint8Array(16)));
+ const challenge=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+ const u=new URL(MS_AUTH+'/authorize');
+ for(const [k,v] of Object.entries({client_id:CFG.microsoftClientId,response_type:'code',redirect_uri:msRedirect(),response_mode:'query',scope:MS_SCOPE,state,code_challenge:challenge,code_challenge_method:'S256',prompt:'select_account'}))u.searchParams.set(k,v);
+ const w=window.open(u.href,'gp-ms','width=520,height=680');if(!w)throw new Error('Your browser blocked the Microsoft sign-in window. Allow pop-ups for this site and try again.');
+ const q=await new Promise((ok,no)=>{
+  const done=e=>{if(e.origin!==location.origin||!e.data||e.data.gpMs===undefined)return;cleanup();ok(new URLSearchParams(e.data.gpMs))};
+  const t=setInterval(()=>{if(w.closed){cleanup();no(new Error('The Microsoft window was closed.'))}},600);
+  function cleanup(){clearInterval(t);removeEventListener('message',done)}
+  addEventListener('message',done)});
+ if(q.get('state')!==state)throw new Error('Microsoft sign-in could not be verified. Try again.');
+ if(q.get('error'))throw new Error(/consent_required|admin/.test(q.get('error')+q.get('error_description'))?'Your organization needs an admin to approve calendar access. A personal Microsoft account or a calendar file works right away.':q.get('error')==='access_denied'?'Calendar access was not granted.':(q.get('error_description')||'Microsoft sign-in failed.').split('\n')[0].replace(/^AADSTS\d+:\s*/,''));
+ const r=await fetch(MS_AUTH+'/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+  body:new URLSearchParams({client_id:CFG.microsoftClientId,grant_type:'authorization_code',code:q.get('code'),redirect_uri:msRedirect(),code_verifier:verifier,scope:MS_SCOPE})});
+ const j=await r.json().catch(()=>({}));if(!r.ok||!j.access_token)throw new Error((j.error_description||'Microsoft sign-in failed.').split('\n')[0].replace(/^AADSTS\d+:\s*/,''));
+ msToken=j.access_token;msExp=Date.now()+(+j.expires_in||3600)*1000;return msToken}
+async function mget(url){const t=await msGetToken();const r=await fetch(url.startsWith('http')?url:GRAPH+url,{headers:{Authorization:'Bearer '+t,Prefer:'outlook.timezone="UTC"'}});
+ if(r.status===401){msToken=null;throw new Error('Your Microsoft sign-in expired. Try again.')}
+ if(!r.ok)throw new Error('Outlook said '+r.status+'. Try again in a minute.');return r.json()}
+async function syncOutlook(progress){
+ const now=new Date(),from=new Date(now.getFullYear(),0,1),to=new Date(now.getFullYear()+2,0,1);
+ progress('Signing in to Microsoft…');await msGetToken();
+ progress('Reading your calendars…');
+ const d=await mget('/me/calendars?$top=100&$select=id,name,hexColor,isDefaultCalendar');
+ let cals=(d.value||[]).map(c=>({id:'ms:'+c.id,raw:c.id,name:c.name,primary:!!c.isDefaultCalendar,color:/^#[0-9a-f]{6}$/i.test(c.hexColor||'')?c.hexColor:'',on:!!c.isDefaultCalendar||!/^(birthdays|united states holidays|.* holidays)$/i.test(c.name)}));
+ const saved=S.get('gp-cals',null);if(saved&&cals.some(c=>saved.includes(c.id)))cals=cals.map(c=>({...c,on:saved.includes(c.id)}));
+ S.set('gp-cal-list',cals.map(({raw,...c})=>c));
+ const evs=[];
+ for(const c of cals.filter(c=>c.on)){progress(`Reading ${c.name}…`);
+  let next=`/me/calendars/${encodeURIComponent(c.raw)}/calendarView?startDateTime=${from.toISOString()}&endDateTime=${to.toISOString()}&$top=500&$select=id,subject,location,start,end,isAllDay,isCancelled,responseStatus,isOrganizer,webLink,bodyPreview,showAs`;
+  while(next&&evs.length<8000){const p=await mget(next);
+   for(const e of p.value||[]){const z=s=>s&&!/Z$|[+-]\d\d:\d\d$/.test(s)?s+'Z':s,loc=e.location||{},a=loc.address||{},co=loc.coordinates||{};
+    const addr=[a.street,a.city,a.state,a.countryOrRegion].filter(Boolean).join(', '),place=[loc.displayName,addr].filter(Boolean).filter((x,i,arr)=>!(i&&arr[0].includes(x))).join(', ');
+    evs.push([c,{id:e.id,summary:e.subject||'',location:place,description:e.bodyPreview||'',status:e.isCancelled?'cancelled':'confirmed',htmlLink:e.webLink||'',
+     start:e.isAllDay?{date:e.start.dateTime.slice(0,10)}:{dateTime:z(e.start.dateTime)},end:e.isAllDay?{date:e.end.dateTime.slice(0,10)}:{dateTime:z(e.end.dateTime)},
+     attendees:e.responseStatus?.response==='declined'?[{self:true,responseStatus:'declined'}]:[],organizer:{self:!!e.isOrganizer},
+     ...(isFinite(co.latitude)&&isFinite(co.longitude)&&(co.latitude||co.longitude)?{geo:[co.latitude,co.longitude]}:{})}])}
+   next=p['@odata.nextLink']||''}}
+ return build(evs,progress,{src:'outlook'});
+}
+
 /* ---------- sync: events -> missions ---------- */
 async function sync(progress){
  const now=new Date();
  const from=new Date(now.getFullYear(),0,1),to=new Date(now.getFullYear()+2,0,1); // this year and next, January to December
  progress('Signing in to Google…');await getToken();S.set('gp-consented',true);
  progress('Reading your calendars…');
- let cals=await listCalendars();const saved=S.get('gp-cals',null);if(saved)cals=cals.map(c=>({...c,on:saved.includes(c.id)}));S.set('gp-cal-list',cals);
+ let cals=await listCalendars();const saved=S.get('gp-cals',null);if(saved&&cals.some(c=>saved.includes(c.id)))cals=cals.map(c=>({...c,on:saved.includes(c.id)}));S.set('gp-cal-list',cals);
  const evs=[];for(const c of cals.filter(c=>c.on)){progress(`Reading ${c.name}…`);for(const e of await listEvents(c.id,from,to))evs.push([c,e])}
  return build(evs,progress,{src:'google'});
 }
@@ -391,7 +440,7 @@ async function aiWrite(data,progress){
 function ui(){
  const note=document.getElementById('note');if(!note)return;
  const set=()=>{note.innerHTML=CAL.source==='mine'
-  ?`<span><b>${CAL.src==='file'?'Your calendar file':'Your Google Calendar'}</b> · ${CAL.src==='file'?'loaded':'synced'} ${ago(CAL.synced)}${CAL.stale?`<br><em class="stale">${CAL.src==='file'?'Upload your file again to get the latest mission writer.':'Your whole year can load now. Sync to update.'}</em>`:''}</span><button id="calGo" type="button">Calendar</button>`
+  ?`<span><b>${{file:'Your calendar file',outlook:'Your Outlook calendar'}[CAL.src]||'Your Google Calendar'}</b> · ${CAL.src==='file'?'loaded':'synced'} ${ago(CAL.synced)}${CAL.stale?`<br><em class="stale">${CAL.src==='file'?'Upload your file again to get the latest mission writer.':'Your whole year can load now. Sync to update.'}</em>`:''}</span><button id="calGo" type="button">Calendar</button>`
   :`<span><b>You're viewing demo missions.</b> The names and plans are made up; the map, places and routes are real.</span><button id="calGo" type="button">Connect a calendar</button>`;
   note.querySelector('#calGo').onclick=()=>toggle(true)};
  set();
@@ -401,7 +450,7 @@ function ui(){
   left=(c&&c.missions||[]).filter(m=>m.flight&&!(m.id in ov?ov[m.id]:!m.other)),ai=S.get('gp-ai-on',false),hasKey=!!S.get('gp-ai-key','');
   p.innerHTML=`<div class="ch"><b>Calendar</b><button class="x" id="calX" aria-label="Close">✕</button></div>
   <div class="cs" role="radiogroup" aria-label="Missions from"><button id="calDemo" role="radio" aria-checked="${CAL.source==='demo'}">Demo missions</button><button id="calMine" role="radio" aria-checked="${CAL.source==='mine'}">My calendar</button></div>
-  ${CFG.googleClientId?`<button class="pri" id="calSync">${c&&c.src!=='file'?'Sync now':'Connect Google Calendar'}</button>`:''}
+  ${CFG.googleClientId||CFG.microsoftClientId?`<div class="cg">${CFG.googleClientId?`<button class="pri" id="calSync">${c&&(c.src||'google')==='google'?'Sync Google':'Connect Google'}</button>`:''}${CFG.microsoftClientId?`<button class="pri ms" id="calMs">${c&&c.src==='outlook'?'Sync Outlook':'Connect Outlook'}</button>`:''}</div>`:''}
   <div class="cu" id="calDrop"><button class="up" id="calFile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>${c&&c.src==='file'?'Upload a newer .ics file':'Upload a calendar file (.ics)'}</button>
    <input type="file" id="calIcs" accept=".ics,.ical,.ifb,.icalendar,text/calendar" multiple hidden>
    <p class="cm">Apple, Outlook, Proton, Fastmail or any app that exports .ics. You can also drop the file anywhere on the map.</p>
@@ -410,7 +459,7 @@ function ui(){
     <li><b>Outlook (Windows):</b> open Calendar, then File › Save Calendar, and choose Whole calendar under More Options.</li>
     <li><b>Outlook (web or new Outlook):</b> Settings › Calendar › Shared calendars › Publish a calendar, then download the ICS link.</li>
     <li><b>iPhone only:</b> turn on iCloud Calendars, then export from icloud.com/calendar on a computer.</li></ul></details></div>
-  <p class="cm">${c?'':CFG.googleClientId?'<b>Private preview:</b> Google sign-in is invite only for now. Calendar files work for everyone. ':''}Read only: your events stay in this browser, and files are never uploaded.${c?` ${c.src==='file'?`Loaded ${esc((c.files||[]).join(', '))}`:'Last sync'} ${ago(c.synced)}: ${c.missions.length} missions${c.skipped?`, ${c.skipped} events with no place were left off the map`:''}.`:''}</p>
+  <p class="cm">${c?'':CFG.googleClientId?`<b>Private preview:</b> Google sign-in is invite only for now. ${CFG.microsoftClientId?'Outlook and calendar files work':'Calendar files work'} for everyone. `:''}Read only: your events stay in this browser, and files are never uploaded.${c?` ${c.src==='file'?`Loaded ${esc((c.files||[]).join(', '))}`:`Last ${c.src==='outlook'?'Outlook':'Google'} sync`} ${ago(c.synced)}: ${c.missions.length} missions${c.skipped?`, ${c.skipped} events with no place were left off the map`:''}.`:''}</p>
   ${cals.length?`<fieldset class="cl"><legend>Calendars to read</legend>${cals.map(k=>`<div class="clr"><label><input type="checkbox" value="${esc(k.id)}" ${k.on?'checked':''}><i style="background:${/^#[0-9a-f]{3,8}$/i.test(k.color||'')?k.color:'#888'}"></i>${esc(k.name)}</label><label class="cfl" title="Count flights from this calendar as yours"><input type="checkbox" data-fl="${esc(k.id)}" ${(fcals?fcals.includes(k.id):k.primary)?'checked':''}> my flights</label></div>`).join('')}</fieldset>`:''}
   <fieldset class="cy"><legend>Your flights only</legend>
    <p class="cm">A flight counts when it is on a calendar marked "my flights" and has a flight number or confirmation number, or came from your Gmail. Add your name as it appears on tickets so trips booked for someone else are left out.</p>
@@ -432,9 +481,10 @@ function ui(){
   const st=t=>{p.querySelector('.cst').textContent=t||''};
   p.querySelector('#calX').onclick=()=>toggle(false);
   p.querySelector('#calDemo').onclick=()=>{if(CAL.source==='demo')return;S.set('gp-cal-mode','demo');location.reload()};
-  p.querySelector('#calMine').onclick=()=>{if(CAL.source==='mine')return;if(S.get('gp-cal',null)){S.set('gp-cal-mode','mine');location.reload()}else if(CFG.googleClientId)run();else p.querySelector('#calIcs').click()};
-  const run=async()=>{const b=p.querySelector('#calSync');if(b)b.disabled=true;try{const d=await sync(st);st(`Loaded ${d.missions.length} missions. Opening your map…`);setTimeout(()=>location.reload(),600)}catch(e){st(e.message);if(b)b.disabled=false}};
-  p.querySelector('#calSync')&&(p.querySelector('#calSync').onclick=run);
+  p.querySelector('#calMine').onclick=()=>{if(CAL.source==='mine')return;if(S.get('gp-cal',null)){S.set('gp-cal-mode','mine');location.reload()}else if(CFG.googleClientId)run();else if(CFG.microsoftClientId)run(syncOutlook,'#calMs');else p.querySelector('#calIcs').click()};
+  const run=async(fn=sync,id='#calSync')=>{const b=p.querySelector(id);if(b)b.disabled=true;try{const d=await fn(st);st(`Loaded ${d.missions.length} missions. Opening your map…`);setTimeout(()=>location.reload(),600)}catch(e){st(e.message);if(b)b.disabled=false}};
+  p.querySelector('#calSync')&&(p.querySelector('#calSync').onclick=()=>run());
+  p.querySelector('#calMs')&&(p.querySelector('#calMs').onclick=()=>run(syncOutlook,'#calMs'));
   const fi=p.querySelector('#calIcs');p.querySelector('#calFile').onclick=()=>fi.click();fi.onchange=()=>{if(fi.files.length)runFile([...fi.files])};
   p.querySelectorAll('.cl input[data-fl]').forEach(i=>i.onchange=()=>{S.set('gp-flt-cals',[...p.querySelectorAll('.cl input[data-fl]:checked')].map(x=>x.dataset.fl));st('Sync now to apply.')});
   p.querySelector('#calName').onchange=e=>{S.set('gp-my-name',e.target.value.trim());st('Sync now to apply.')};
@@ -446,7 +496,7 @@ function ui(){
   if(p.querySelector('#calFn'))p.querySelector('#calFn').onchange=e=>{const v=e.target.value.trim();if(v){S.set('gp-fn-key',v);e.target.value='';e.target.placeholder='Key saved in this browser';for(const k in fnCache)if(!fnCache[k])delete fnCache[k];S.set('gp-fn',fnCache);st('Flight key saved. Click Sync now to look up your flights.')}};
   p.querySelector('#calAir').onchange=e=>{const v=e.target.value.trim().toUpperCase();e.target.value=v;S.set('gp-home-air',v);st(v?`Flights with no origin will start at ${v}. Sync now to apply.`:'Home airport set to automatic. Sync now to apply.')};
   p.querySelector('#calPriv').onchange=e=>{S.set('gp-priv',e.target.checked);st(e.target.checked?'Real event names are hidden.':'Real event names are shown.')};
-  p.querySelector('#calClear')&&(p.querySelector('#calClear').onclick=()=>{if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});
+  p.querySelector('#calClear')&&(p.querySelector('#calClear').onclick=()=>{msToken=null;if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});
    for(const x of ['gp-cal','gp-cal-list','gp-cals','gp-geo','gp-ai','gp-consented','gp-fn'])S.del(x);S.set('gp-cal-mode','demo');location.reload()});
  };
  async function runFile(files){

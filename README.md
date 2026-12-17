@@ -14,6 +14,7 @@
 ## What it does
 - **Live world map.** Opens with a cinematic globe spin and a dive into the city. Real streets, parks, water and 3D buildings anywhere on Earth, in an original pastel game-map style.
 - **Google Calendar, read only.** Sign in and your events become missions. Places are geocoded, flights are detected and drawn airport to airport, and everything stays in your browser. A recording mode hides real event names.
+- **Outlook, read only.** Sign in with a Microsoft account (personal or work) and your Outlook events become missions the same way.
 - **Any other calendar, from a file.** Upload or drop an .ics export from Apple Calendar, Outlook, Proton, Fastmail and others. Repeating events, time zones and Apple map pins are read right in the browser; the file is never uploaded.
 - **AI mission writer.** Claude turns "Dinner w/ a friend 8pm" into a mission title and a one-line brief, with strict rules never to use anyone's name. A built-in writer works offline.
 - **Flights.** Detected from the event text and verified by flight number (airline, aircraft, terminal, real times). Only your own flights count: trips on a shared calendar, or booked for someone else, are left out, and any route can be fixed from its card.
